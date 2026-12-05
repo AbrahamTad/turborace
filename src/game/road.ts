@@ -5,7 +5,7 @@ export const VIEW_WIDTH = 960
 export const VIEW_HEIGHT = 540
 export const CAR_Y = 440
 
-const HORIZON = 190
+export const HORIZON = 190
 const FOCAL_LENGTH = 490
 const CAMERA_HEIGHT = (CAR_Y - HORIZON) * 10 / FOCAL_LENGTH
 const SEGMENT_LENGTH = 5

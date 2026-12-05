@@ -6,7 +6,7 @@ export const GATES = [0, ...CHECKPOINTS]
 
 const MAX_SPEED = 62
 const OFF_ROAD_SPEED = 17
-const CURVES = [
+export const CURVES = [
   { start: 62, end: 252, strength: 0.0038 },
   { start: 270, end: 442, strength: -0.0034 },
   { start: 460, end: 650, strength: 0.0037 },
