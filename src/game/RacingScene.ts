@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { CHECKPOINTS, isOffRoad, START, stepRace } from './race'
 import { createScenery, PLAYER_CAR, preloadRaceImages, prepareRaceImages } from './raceImages'
-import { CAR_Y, drawBackdrop, drawRoad, VIEW_WIDTH } from './road'
+import { CAR_Y, drawBackdrop, drawRoad, projectRoad, VIEW_WIDTH } from './road'
 
 // The scene reads input, updates the race state and draws the result.
 export class RacingScene extends Phaser.Scene {
@@ -10,7 +10,8 @@ export class RacingScene extends Phaser.Scene {
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys
   private road!: Phaser.GameObjects.Graphics
   private car!: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics
-  private updateScenery!: (distance: number, lateral: number) => void
+  private images?: ReturnType<typeof prepareRaceImages>
+  private updateScenery!: ReturnType<typeof createScenery>
   private progress!: Phaser.GameObjects.Text
   private speedometer!: Phaser.GameObjects.Text
 
@@ -27,9 +28,9 @@ export class RacingScene extends Phaser.Scene {
   create() {
     this.state = START
     this.cursors = this.input.keyboard?.createCursorKeys()
-    prepareRaceImages(this)
+    this.images ??= prepareRaceImages(this)
     drawBackdrop(this.add.graphics())
-    this.updateScenery = createScenery(this)
+    this.updateScenery = createScenery(this, this.images)
     this.road = this.add.graphics()
     this.car = this.createCar()
 
@@ -81,8 +82,9 @@ export class RacingScene extends Phaser.Scene {
   // Use the same race state to place the car and show speed and lap progress.
   private draw() {
     const { distance, lateral, lateralSpeed, speed, laps, checkpoints } = this.state
-    this.updateScenery(distance, lateral)
-    drawRoad(this.road, this.state)
+    const road = projectRoad(this.state)
+    this.updateScenery(distance, lateral, road)
+    drawRoad(this.road, road, Boolean(this.images?.asphalt))
     this.car.setPosition(VIEW_WIDTH / 2 + lateral * 11.76, CAR_Y)
     this.car.setRotation(lateralSpeed * 0.012)
     this.progress.setText(`Laps ${laps}  ·  CP ${checkpoints}/${CHECKPOINTS.length}`)

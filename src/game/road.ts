@@ -6,12 +6,13 @@ export const VIEW_HEIGHT = 540
 export const CAR_Y = 440
 
 export const HORIZON = 190
+export const ROAD_SHOULDER = 1.055
 const FOCAL_LENGTH = 490
 const CAMERA_HEIGHT = (CAR_Y - HORIZON) * 10 / FOCAL_LENGTH
 const SEGMENT_LENGTH = 5
 const DRAW_SEGMENTS = 46
 
-interface RoadEdge {
+export interface RoadEdge {
   distance: number
   x: number
   y: number
@@ -32,7 +33,7 @@ export function drawBackdrop(graphics: Phaser.GameObjects.Graphics) {
 
   ridge(0x2d3b5e, [[0, 146], [138, 82], [256, 150], [430, 103], [571, 165], [781, 117], [960, 151]])
   ridge(0x192e41, [[0, 165], [104, 151], [275, 178], [382, 145], [529, 184], [822, 151], [960, 163]])
-  graphics.fillStyle(0x26433e).fillRect(0, HORIZON, VIEW_WIDTH, VIEW_HEIGHT - HORIZON)
+  graphics.fillStyle(0x393834).fillRect(0, HORIZON, VIEW_WIDTH, VIEW_HEIGHT - HORIZON)
 }
 
 function strip(
@@ -67,7 +68,7 @@ function drawFinish(graphics: Phaser.GameObjects.Graphics, near: RoadEdge, far: 
   }
 }
 
-export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState) {
+export function projectRoad(state: RaceState) {
   const camera = state.distance - 10
   const first = Math.ceil((camera + 2) / SEGMENT_LENGTH) * SEGMENT_LENGTH
   const edges: RoadEdge[] = []
@@ -91,19 +92,21 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState
       halfWidth: ROAD_HALF_WIDTH * scale,
     })
   }
+  return edges
+}
 
+export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[], textured: boolean) {
   graphics.clear()
   // Draw from far to near so the closest road strips stay in front.
   for (let index = edges.length - 2; index >= 0; index--) {
     const near = edges[index]
     const far = edges[index + 1]
     const offset = trackOffset(near.distance)
-    const alternate = Math.floor(offset / 10) % 2 === 0
-
-    graphics.fillStyle(alternate ? 0x25453e : 0x294a42)
-      .fillRect(0, far.y, VIEW_WIDTH, near.y - far.y + 1)
-    strip(graphics, near, far, -1.15, 1.15, alternate ? 0xb5c4db : 0x7d70aa)
-    strip(graphics, near, far, -1, 1, alternate ? 0x2e3445 : 0x32394b)
+    strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x56514a)
+    strip(graphics, near, far, 1, ROAD_SHOULDER, 0x56514a)
+    strip(graphics, near, far, -1, 1, 0x383b42, textured ? 0.38 : 1)
+    strip(graphics, near, far, -1, -0.981, 0xc4c7c7)
+    strip(graphics, near, far, 0.981, 1, 0xc4c7c7)
 
     // Use the same checkpoint and finish positions as the lap rules.
     if (offset === 0) {
