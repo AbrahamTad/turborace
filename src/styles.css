@@ -67,6 +67,20 @@ h1 span {
   text-align: center;
 }
 
+.driving-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  margin: 1rem 0 0;
+  color: #b7c4df;
+}
+
+.driving-controls kbd {
+  margin-right: 0.3rem;
+  color: #62d8ff;
+  font: inherit;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

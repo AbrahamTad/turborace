@@ -54,12 +54,12 @@ export function GameCanvas() {
 
   const message = {
     loading: 'Loading game…',
-    ready: 'Phaser scene ready.',
+    ready: 'Racing track ready.',
     error: 'Could not start the game. Reload the page to try again.',
   }[status]
 
   return (
-    <section className="game" aria-label="Game preview">
+    <section className="game" aria-label="Racing track">
       <div className="game__host" ref={hostRef} aria-hidden="true" />
       <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
         {message}
