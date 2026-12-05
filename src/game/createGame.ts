@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { RacingScene } from './RacingScene'
 import { VIEW_HEIGHT, VIEW_WIDTH } from './road'
 
+// GameCanvas gives Phaser a place to draw and a function to call when ready.
 export function createGame(parent: HTMLElement, onReady: () => void) {
   return new Phaser.Game({
     type: Phaser.AUTO,
@@ -9,6 +10,7 @@ export function createGame(parent: HTMLElement, onReady: () => void) {
     width: VIEW_WIDTH,
     height: VIEW_HEIGHT,
     backgroundColor: '#0f172b',
+    // Fit the game into the React layout while keeping its proportions.
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

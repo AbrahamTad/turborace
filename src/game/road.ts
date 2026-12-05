@@ -18,6 +18,7 @@ interface RoadEdge {
   halfWidth: number
 }
 
+// Draw the scenery once so it stays still while the road moves past the car.
 export function drawBackdrop(graphics: Phaser.GameObjects.Graphics) {
   graphics.fillStyle(0x1d254a).fillRect(0, 0, VIEW_WIDTH, HORIZON)
   graphics.fillStyle(0x362e59).fillRect(0, 105, VIEW_WIDTH, HORIZON - 105)
@@ -74,7 +75,7 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState
   let heading = 0
   let center = 0
 
-  // Integrate the curves in front of the chase camera and project each strip.
+  // Follow the bends ahead of the car and draw faraway road strips smaller.
   for (let index = 0; index <= DRAW_SEGMENTS; index++) {
     const distance = first + index * SEGMENT_LENGTH
     const step = distance - lastDistance
@@ -92,6 +93,7 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState
   }
 
   graphics.clear()
+  // Draw from far to near so the closest road strips stay in front.
   for (let index = edges.length - 2; index >= 0; index--) {
     const near = edges[index]
     const far = edges[index + 1]
@@ -103,6 +105,7 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState
     strip(graphics, near, far, -1.15, 1.15, alternate ? 0xb5c4db : 0x7d70aa)
     strip(graphics, near, far, -1, 1, alternate ? 0x2e3445 : 0x32394b)
 
+    // Use the same checkpoint and finish positions as the lap rules.
     if (offset === 0) {
       drawFinish(graphics, near, far)
     } else if (GATES.includes(offset)) {

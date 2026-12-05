@@ -1,5 +1,6 @@
 import { GameCanvas } from './game/GameCanvas'
 
+// App shows the page and key guide. GameCanvas takes care of the game.
 export function App() {
   return (
     <main className="page">

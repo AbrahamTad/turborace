@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
 
+// React shows the loading message and gives Phaser a place to put its canvas.
 export function GameCanvas() {
   const hostRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   useEffect(() => {
     const host = hostRef.current!
+    // Each run gets its own mount so a new canvas can start cleanly.
     const mount = document.createElement('div')
     mount.className = 'game__mount'
     host.append(mount)
@@ -18,7 +20,7 @@ export function GameCanvas() {
     function stop() {
       active = false
       window.clearTimeout(bootTimeout)
-      // Phaser destroys the game on a later frame. Detach this mount immediately.
+      // Remove the old mount now because Phaser finishes cleanup on a later frame.
       mount.remove()
       game?.destroy(true)
       game = undefined
@@ -33,10 +35,14 @@ export function GameCanvas() {
 
     async function start() {
       try {
+        // Load Phaser after the component mounts, so the page can appear first.
         const { createGame } = await import('./createGame')
+        // React may have removed the component while Phaser was loading.
         if (!active) return
 
+        // Show an error if the scene never reports that it is ready.
         bootTimeout = window.setTimeout(fail, 10_000)
+        // The scene calls this function to tell React to hide the loading message.
         game = createGame(mount, () => {
           if (!active) return
 
@@ -49,6 +55,7 @@ export function GameCanvas() {
     }
 
     void start()
+    // React runs this cleanup when GameCanvas is removed.
     return stop
   }, [])
 
