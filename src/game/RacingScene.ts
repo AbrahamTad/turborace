@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { CHECKPOINTS, isOffRoad, START, stepRace } from './race'
 import { createCarShadow, createScenery, PLAYER_CAR, preloadRaceImages, prepareRaceImages } from './raceImages'
 import { CAR_Y, drawBackdrop, drawRoad, playerRoadX, projectRoad, VIEW_WIDTH } from './road'
-import { createGround, drawRoadside } from './roadside'
+import { createGround, createRoadsideProps, drawRoadside, preloadRoadside } from './roadside'
 
 // The scene reads input, updates the race state and draws the result.
 export class RacingScene extends Phaser.Scene {
@@ -13,7 +13,9 @@ export class RacingScene extends Phaser.Scene {
   private roadside!: Phaser.GameObjects.Graphics
   private carShadow!: Phaser.GameObjects.Image
   private car!: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics
+  private updateGround!: ReturnType<typeof createGround>
   private updateScenery!: ReturnType<typeof createScenery>
+  private updateRoadsideProps!: ReturnType<typeof createRoadsideProps>
   private progress!: Phaser.GameObjects.Text
   private speedometer!: Phaser.GameObjects.Text
 
@@ -24,6 +26,7 @@ export class RacingScene extends Phaser.Scene {
 
   preload() {
     preloadRaceImages(this)
+    preloadRoadside(this)
   }
 
   // Phaser calls create when the scene starts, before the first update.
@@ -32,8 +35,9 @@ export class RacingScene extends Phaser.Scene {
     this.cursors = this.input.keyboard?.createCursorKeys()
     prepareRaceImages(this)
     drawBackdrop(this.add.graphics())
-    createGround(this)
+    this.updateGround = createGround(this)
     this.updateScenery = createScenery(this)
+    this.updateRoadsideProps = createRoadsideProps(this)
     this.road = this.add.graphics()
     this.roadside = this.add.graphics()
     this.carShadow = createCarShadow(this)
@@ -87,7 +91,9 @@ export class RacingScene extends Phaser.Scene {
   private draw() {
     const { distance, lateral, lateralSpeed, speed, laps, checkpoints } = this.state
     const road = projectRoad(this.state)
+    this.updateGround(distance, lateral)
     this.updateScenery(distance, lateral)
+    this.updateRoadsideProps(road)
     drawRoad(this.road, road)
     drawRoadside(this.roadside, road)
     const carX = playerRoadX(road, lateral)

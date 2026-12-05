@@ -8,8 +8,10 @@ export const CAR_Y = 440
 export const HORIZON = 190
 export const GUARDRAIL_OFFSET = 1.28
 const ROAD_SHOULDER = 1.055
-const FOCAL_LENGTH = 490
-const CAMERA_HEIGHT = (CAR_Y - HORIZON) * 10 / FOCAL_LENGTH
+export const CAMERA_LAG = 10
+export const CAMERA_LATERAL = 0.76
+export const FOCAL_LENGTH = 490
+export const CAMERA_HEIGHT = (CAR_Y - HORIZON) * CAMERA_LAG / FOCAL_LENGTH
 const SEGMENT_LENGTH = 5
 const DRAW_SEGMENTS = 46
 
@@ -75,7 +77,7 @@ function drawFinish(graphics: Phaser.GameObjects.Graphics, near: RoadEdge, far: 
 }
 
 export function projectRoad(state: RaceState) {
-  const camera = state.distance - 10
+  const camera = state.distance - CAMERA_LAG
   const first = Math.ceil((camera + 2) / SEGMENT_LENGTH) * SEGMENT_LENGTH
   const edges: RoadEdge[] = []
   let lastDistance = camera
@@ -93,7 +95,7 @@ export function projectRoad(state: RaceState) {
     const scale = FOCAL_LENGTH / (distance - camera)
     edges.push({
       distance,
-      x: VIEW_WIDTH / 2 + (center - state.lateral * 0.76) * scale,
+      x: VIEW_WIDTH / 2 + (center - state.lateral * CAMERA_LATERAL) * scale,
       y: HORIZON + CAMERA_HEIGHT * scale,
       halfWidth: ROAD_HALF_WIDTH * scale,
       scale,
@@ -128,10 +130,10 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     // Let the distant asphalt pick up a little light from the sky.
     const shade = Math.round(54 + 8 * Math.max(0, 1 - (near.y - HORIZON) / 150))
     const asphalt = ((shade - 2) << 16) | (shade << 8) | (shade + 4)
-    strip(graphics, near, far, -GUARDRAIL_OFFSET, -ROAD_SHOULDER, 0x49443a, alpha)
-    strip(graphics, near, far, ROAD_SHOULDER, GUARDRAIL_OFFSET, 0x49443a, alpha)
-    strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x656055, alpha)
-    strip(graphics, near, far, 1, ROAD_SHOULDER, 0x656055, alpha)
+    strip(graphics, near, far, -GUARDRAIL_OFFSET, -ROAD_SHOULDER, 0x27292a, alpha * 0.38)
+    strip(graphics, near, far, ROAD_SHOULDER, GUARDRAIL_OFFSET, 0x27292a, alpha * 0.38)
+    strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x777269, alpha * 0.7)
+    strip(graphics, near, far, 1, ROAD_SHOULDER, 0x777269, alpha * 0.7)
     strip(graphics, near, far, -1, 1, asphalt, alpha)
     strip(graphics, near, far, -1, -0.98, 0xc9c9c2, alpha)
     strip(graphics, near, far, 0.98, 1, 0xc9c9c2, alpha)
