@@ -1,20 +1,17 @@
 import type Phaser from 'phaser'
-import { CURVES, trackOffset } from './race'
+import { curvatureAt } from './race'
 import { HORIZON, VIEW_WIDTH } from './road'
 
 export const PLAYER_CAR = 'player-car'
 const STRAIGHT = 'road-straight'
-const BEND_SCENERY = ['road-right', 'road-left', 'road-right-alt', 'road-scurve']
+const LEFT = 'road-left'
+const RIGHT = 'road-right'
 const IMAGES = [
   { key: PLAYER_CAR, file: 'player-car.png' },
-  ...[STRAIGHT, ...BEND_SCENERY].map(key => ({ key, file: `${key}.webp` })),
+  ...[STRAIGHT, LEFT, RIGHT].map(key => ({ key, file: `${key}.webp` })),
 ]
-const SECTIONS = [
-  { start: 0, image: STRAIGHT },
-  ...CURVES.map(({ start }, index) => ({ start, image: BEND_SCENERY[index] })),
-  { start: CURVES[CURVES.length - 1].end, image: STRAIGHT },
-]
-const BLEND_DISTANCE = 32
+const STRAIGHT_CURVE = 0.00015
+const FULL_TURN_CURVE = 0.001
 const SCENERY_WIDTH = VIEW_WIDTH + 36
 const CAR_TEXTURE_WIDTH = 288
 
@@ -76,24 +73,22 @@ function showScenery(image: Phaser.GameObjects.Image, key: string, alpha: number
 }
 
 export function createScenery(scene: Phaser.Scene) {
-  const previous = scene.add.image(VIEW_WIDTH / 2, 0, '__DEFAULT').setOrigin(0.5, 0)
-  const current = scene.add.image(VIEW_WIDTH / 2, 0, '__DEFAULT').setOrigin(0.5, 0)
+  const straight = scene.add.image(VIEW_WIDTH / 2, 0, '__DEFAULT').setOrigin(0.5, 0)
+  const turn = scene.add.image(VIEW_WIDTH / 2, 0, '__DEFAULT').setOrigin(0.5, 0)
 
   return (distance: number, lateral: number) => {
-    const offset = trackOffset(distance)
-    let index = 0
-    while (index + 1 < SECTIONS.length && offset >= SECTIONS[index + 1].start) index++
+    // The same curve that shapes the road picks left or right scenery.
+    const curve = curvatureAt(distance)
+    const turnKey = curve < 0 ? LEFT : RIGHT
+    // Near zero the scenery is straight. Stronger bends fade in the turn image.
+    const progress = Math.max(0, Math.min(1,
+      (Math.abs(curve) - STRAIGHT_CURVE) / (FULL_TURN_CURVE - STRAIGHT_CURVE),
+    ))
+    const blend = scene.textures.exists(turnKey) ? progress ** 2 * (3 - 2 * progress) : 0
 
-    const section = SECTIONS[index]
-    const prior = SECTIONS[(index + SECTIONS.length - 1) % SECTIONS.length]
-    const previousKey = scene.textures.exists(prior.image) ? prior.image : STRAIGHT
-    const currentKey = scene.textures.exists(section.image) ? section.image : STRAIGHT
-    const progress = Math.min(1, (offset - section.start) / BLEND_DISTANCE)
-    // Fade in the next scene as the car drives into the new section.
-    const blend = previousKey === currentKey ? 1 : progress ** 2 * (3 - 2 * progress)
     // Shift the distant scenery just a little when the car steers.
     const x = VIEW_WIDTH / 2 - lateral * 1.25
-    showScenery(previous, previousKey, blend < 1 ? 1 : 0, x)
-    showScenery(current, currentKey, blend, x)
+    showScenery(straight, STRAIGHT, blend < 1 ? 1 : 0, x)
+    showScenery(turn, turnKey, blend, x)
   }
 }
