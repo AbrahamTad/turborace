@@ -1,24 +1,29 @@
 import type Phaser from 'phaser'
-import { curvatureAt, GATES, ROAD_HALF_WIDTH, trackOffset, type RaceState } from './race'
+import { CHECKPOINTS, curvatureAt, ROAD_HALF_WIDTH, trackOffset, type RaceState } from './race'
 
 export const VIEW_WIDTH = 960
 export const VIEW_HEIGHT = 540
 export const CAR_Y = 440
 
-const HORIZON = 190
-const FOCAL_LENGTH = 490
-const CAMERA_HEIGHT = (CAR_Y - HORIZON) * 10 / FOCAL_LENGTH
+export const HORIZON = 190
+export const GUARDRAIL_OFFSET = 1.28
+const ROAD_SHOULDER = 1.055
+export const CAMERA_LAG = 10
+export const CAMERA_LATERAL = 0.76
+export const FOCAL_LENGTH = 490
+export const CAMERA_HEIGHT = (CAR_Y - HORIZON) * CAMERA_LAG / FOCAL_LENGTH
 const SEGMENT_LENGTH = 5
 const DRAW_SEGMENTS = 46
 
-interface RoadEdge {
+export interface RoadEdge {
   distance: number
   x: number
   y: number
   halfWidth: number
+  scale: number
 }
 
-// Draw the scenery once so it stays still while the road moves past the car.
+// Draw a fallback sky in case a scenery image fails to load.
 export function drawBackdrop(graphics: Phaser.GameObjects.Graphics) {
   graphics.fillStyle(0x1d254a).fillRect(0, 0, VIEW_WIDTH, HORIZON)
   graphics.fillStyle(0x362e59).fillRect(0, 105, VIEW_WIDTH, HORIZON - 105)
@@ -32,7 +37,6 @@ export function drawBackdrop(graphics: Phaser.GameObjects.Graphics) {
 
   ridge(0x2d3b5e, [[0, 146], [138, 82], [256, 150], [430, 103], [571, 165], [781, 117], [960, 151]])
   ridge(0x192e41, [[0, 165], [104, 151], [275, 178], [382, 145], [529, 184], [822, 151], [960, 163]])
-  graphics.fillStyle(0x26433e).fillRect(0, HORIZON, VIEW_WIDTH, VIEW_HEIGHT - HORIZON)
 }
 
 function strip(
@@ -52,23 +56,28 @@ function strip(
     .closePath().fillPath()
 }
 
-function drawFinish(graphics: Phaser.GameObjects.Graphics, near: RoadEdge, far: RoadEdge) {
-  const middle = {
-    distance: (near.distance + far.distance) / 2,
-    x: (near.x + far.x) / 2,
-    y: (near.y + far.y) / 2,
-    halfWidth: (near.halfWidth + far.halfWidth) / 2,
-  }
-  for (let tile = 0; tile < 10; tile++) {
-    const left = -1 + tile * 0.2
-    const right = left + 0.2
-    strip(graphics, near, middle, left, right, tile % 2 ? 0x202239 : 0xe9f1fb)
-    strip(graphics, middle, far, left, right, tile % 2 ? 0xe9f1fb : 0x202239)
+function betweenEdges(near: RoadEdge, far: RoadEdge, fraction: number): RoadEdge {
+  return {
+    distance: near.distance + (far.distance - near.distance) * fraction,
+    x: near.x + (far.x - near.x) * fraction,
+    y: near.y + (far.y - near.y) * fraction,
+    halfWidth: near.halfWidth + (far.halfWidth - near.halfWidth) * fraction,
+    scale: near.scale + (far.scale - near.scale) * fraction,
   }
 }
 
-export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState) {
-  const camera = state.distance - 10
+function drawFinish(graphics: Phaser.GameObjects.Graphics, near: RoadEdge, far: RoadEdge, alpha: number) {
+  const middle = betweenEdges(near, far, 0.5)
+  for (let tile = 0; tile < 10; tile++) {
+    const left = -1 + tile * 0.2
+    const right = left + 0.2
+    strip(graphics, near, middle, left, right, tile % 2 ? 0x202239 : 0xe9f1fb, alpha)
+    strip(graphics, middle, far, left, right, tile % 2 ? 0xe9f1fb : 0x202239, alpha)
+  }
+}
+
+export function projectRoad(state: RaceState) {
+  const camera = state.distance - CAMERA_LAG
   const first = Math.ceil((camera + 2) / SEGMENT_LENGTH) * SEGMENT_LENGTH
   const edges: RoadEdge[] = []
   let lastDistance = camera
@@ -86,32 +95,59 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, state: RaceState
     const scale = FOCAL_LENGTH / (distance - camera)
     edges.push({
       distance,
-      x: VIEW_WIDTH / 2 + (center - state.lateral * 0.76) * scale,
+      x: VIEW_WIDTH / 2 + (center - state.lateral * CAMERA_LATERAL) * scale,
       y: HORIZON + CAMERA_HEIGHT * scale,
       halfWidth: ROAD_HALF_WIDTH * scale,
+      scale,
     })
   }
+  return edges
+}
 
+// Use the projected road at wheel height to place the car and its shadow.
+export function playerRoadX(edges: RoadEdge[], lateral: number) {
+  const index = edges.findIndex(edge => edge.y <= CAR_Y)
+  const near = edges[index - 1]
+  const far = edges[index]
+  const contact = betweenEdges(near, far, (near.y - CAR_Y) / (near.y - far.y))
+  return contact.x + lateral * contact.scale
+}
+
+// Distant markings and rails fade into the landscape near the horizon.
+export function roadVisibility(edge: RoadEdge) {
+  const fade = Math.max(0, Math.min(1, (edge.scale - 2.15) / 1.6))
+  return fade * fade * (3 - 2 * fade)
+}
+
+export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[]) {
   graphics.clear()
   // Draw from far to near so the closest road strips stay in front.
   for (let index = edges.length - 2; index >= 0; index--) {
     const near = edges[index]
     const far = edges[index + 1]
     const offset = trackOffset(near.distance)
-    const alternate = Math.floor(offset / 10) % 2 === 0
-
-    graphics.fillStyle(alternate ? 0x25453e : 0x294a42)
-      .fillRect(0, far.y, VIEW_WIDTH, near.y - far.y + 1)
-    strip(graphics, near, far, -1.15, 1.15, alternate ? 0xb5c4db : 0x7d70aa)
-    strip(graphics, near, far, -1, 1, alternate ? 0x2e3445 : 0x32394b)
+    const alpha = roadVisibility(near)
+    // Let the distant asphalt pick up a little light from the sky.
+    const shade = Math.round(54 + 8 * Math.max(0, 1 - (near.y - HORIZON) / 150))
+    const asphalt = ((shade - 2) << 16) | (shade << 8) | (shade + 4)
+    strip(graphics, near, far, -GUARDRAIL_OFFSET, -ROAD_SHOULDER, 0x27292a, alpha * 0.38)
+    strip(graphics, near, far, ROAD_SHOULDER, GUARDRAIL_OFFSET, 0x27292a, alpha * 0.38)
+    strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x777269, alpha * 0.7)
+    strip(graphics, near, far, 1, ROAD_SHOULDER, 0x777269, alpha * 0.7)
+    strip(graphics, near, far, -1, 1, asphalt, alpha)
+    strip(graphics, near, far, -1, -0.98, 0xc9c9c2, alpha)
+    strip(graphics, near, far, 0.98, 1, 0xc9c9c2, alpha)
 
     // Use the same checkpoint and finish positions as the lap rules.
     if (offset === 0) {
-      drawFinish(graphics, near, far)
-    } else if (GATES.includes(offset)) {
-      strip(graphics, near, far, -1, 1, 0x62d8ff, 0.55)
-    } else if (offset % 30 < 10) {
-      strip(graphics, near, far, -0.018, 0.018, 0xd7e2f1)
+      drawFinish(graphics, near, far, alpha)
+    } else {
+      if (offset % 30 < 10) strip(graphics, near, far, -0.012, 0.012, 0xd5d6d4, alpha)
+      if (CHECKPOINTS.includes(offset)) {
+        const end = betweenEdges(near, far, 0.12)
+        strip(graphics, near, end, -0.93, -0.72, 0xd5bc8a, alpha)
+        strip(graphics, near, end, 0.72, 0.93, 0xd5bc8a, alpha)
+      }
     }
   }
 }
