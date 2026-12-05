@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
 import { CHECKPOINTS, isOffRoad, START, stepRace } from './race'
-import { createScenery, PLAYER_CAR, preloadRaceImages, prepareRaceImages } from './raceImages'
-import { CAR_Y, drawBackdrop, drawRoad, projectRoad, VIEW_WIDTH } from './road'
+import { createCarShadow, createScenery, PLAYER_CAR, preloadRaceImages, prepareRaceImages } from './raceImages'
+import { CAR_Y, drawBackdrop, drawRoad, playerRoadX, projectRoad, VIEW_WIDTH } from './road'
+import { createGround, drawRoadside } from './roadside'
 
 // The scene reads input, updates the race state and draws the result.
 export class RacingScene extends Phaser.Scene {
@@ -9,8 +10,9 @@ export class RacingScene extends Phaser.Scene {
   private state = START
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys
   private road!: Phaser.GameObjects.Graphics
+  private roadside!: Phaser.GameObjects.Graphics
+  private carShadow!: Phaser.GameObjects.Image
   private car!: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics
-  private images?: ReturnType<typeof prepareRaceImages>
   private updateScenery!: ReturnType<typeof createScenery>
   private progress!: Phaser.GameObjects.Text
   private speedometer!: Phaser.GameObjects.Text
@@ -28,10 +30,13 @@ export class RacingScene extends Phaser.Scene {
   create() {
     this.state = START
     this.cursors = this.input.keyboard?.createCursorKeys()
-    this.images ??= prepareRaceImages(this)
+    prepareRaceImages(this)
     drawBackdrop(this.add.graphics())
-    this.updateScenery = createScenery(this, this.images)
+    createGround(this)
+    this.updateScenery = createScenery(this)
     this.road = this.add.graphics()
+    this.roadside = this.add.graphics()
+    this.carShadow = createCarShadow(this)
     this.car = this.createCar()
 
     const textStyle = {
@@ -52,12 +57,11 @@ export class RacingScene extends Phaser.Scene {
     if (this.textures.exists(PLAYER_CAR)) {
       // Anchor the wheels to the road, above the PNG's transparent padding.
       const car = this.add.image(0, 0, PLAYER_CAR).setOrigin(0.5, 0.875)
-      return car.setScale(166 / car.width)
+      return car.setScale(148 / car.width)
     }
 
     // Keep the game playable if the car image fails to load.
     const car = this.add.graphics()
-    car.fillStyle(0x111726, 0.65).fillEllipse(0, 3, 92, 22)
     car.fillStyle(0x182940).fillRoundedRect(-43, -30, 86, 35, 7)
     car.fillStyle(0x72b8d7).fillRoundedRect(-33, -40, 66, 27, 8)
     car.fillStyle(0x324764).fillRoundedRect(-24, -36, 48, 15, 4)
@@ -83,10 +87,13 @@ export class RacingScene extends Phaser.Scene {
   private draw() {
     const { distance, lateral, lateralSpeed, speed, laps, checkpoints } = this.state
     const road = projectRoad(this.state)
-    this.updateScenery(distance, lateral, road)
-    drawRoad(this.road, road, Boolean(this.images?.asphalt))
-    this.car.setPosition(VIEW_WIDTH / 2 + lateral * 11.76, CAR_Y)
-    this.car.setRotation(lateralSpeed * 0.012)
+    this.updateScenery(distance, lateral)
+    drawRoad(this.road, road)
+    drawRoadside(this.roadside, road)
+    const carX = playerRoadX(road, lateral)
+    this.carShadow.setPosition(carX, CAR_Y - 2)
+    this.car.setPosition(carX, CAR_Y)
+    this.car.setRotation(lateralSpeed * 0.005)
     this.progress.setText(`Laps ${laps}  ·  CP ${checkpoints}/${CHECKPOINTS.length}`)
     const roadStatus = isOffRoad(lateral) ? '  ·  Off road' : ''
     this.speedometer.setText(`${Math.round(speed * 3.6)} km/h${roadStatus}`)
