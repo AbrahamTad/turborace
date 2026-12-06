@@ -1,3 +1,4 @@
+import { AccountPanel } from './auth/AccountPanel'
 import { GameCanvas } from './game/GameCanvas'
 
 // App shows the page and key guide. GameCanvas takes care of the game.
@@ -12,6 +13,7 @@ export function App() {
         <span><kbd>←</kbd> Steer left</span>
         <span><kbd>→</kbd> Steer right</span>
       </p>
+      <AccountPanel />
     </main>
   )
 }
