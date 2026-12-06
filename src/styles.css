@@ -81,6 +81,86 @@ h1 span {
   font: inherit;
 }
 
+.account {
+  max-width: 38rem;
+  margin-top: 1.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #596a92;
+  border-radius: 0.875rem;
+  background: #10182d;
+}
+
+.account h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.account p {
+  margin: 0;
+  color: #b7c4df;
+  overflow-wrap: anywhere;
+}
+
+.account__form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.account label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.account input,
+.account button {
+  min-height: 2.75rem;
+  border: 1px solid #596a92;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+}
+
+.account input {
+  width: 100%;
+  background: #0b1020;
+  color: #f3f7ff;
+}
+
+.account button {
+  background: #62d8ff;
+  color: #0b1020;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account .account__switch {
+  background: transparent;
+  color: #f3f7ff;
+}
+
+.account button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.account :focus-visible {
+  outline: 2px solid #62d8ff;
+  outline-offset: 3px;
+}
+
+.account__actions,
+.account__session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account p.account__message:not(:empty) {
+  margin-top: 0.75rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
