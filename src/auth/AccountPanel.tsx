@@ -1,0 +1,111 @@
+import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { useEffect, useState, type FormEvent } from 'react'
+import { supabase } from './supabase'
+
+function AccountForm({ client }: { client: SupabaseClient }) {
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [signingUp, setSigningUp] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    // Supabase restores the session on reload and reports login changes.
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+    })
+    return () => subscription.unsubscribe()
+  }, [client])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const email = String(fields.get('email')).trim()
+    const password = String(fields.get('password'))
+    setBusy(true)
+    setMessage('')
+
+    try {
+      if (signingUp) {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        })
+        if (error) setMessage('Could not sign up. Check your email and try another password.')
+        else if (!data.session) {
+          form.reset()
+          setSigningUp(false)
+          setMessage('Check your email to confirm your account, then log in.')
+        }
+      } else {
+        const { error } = await client.auth.signInWithPassword({ email, password })
+        if (error?.code === 'email_not_confirmed') setMessage('Confirm your email first, then log in.')
+        else if (error) setMessage('Could not log in. Check your email and password.')
+      }
+    } catch {
+      setMessage('Could not connect. Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function logout() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const { error } = await client.auth.signOut({ scope: 'local' })
+      if (error) setMessage('Could not log out. Try again.')
+      else setSigningUp(false)
+    } catch {
+      setMessage('Could not log out. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (session === undefined) return <p role="status">Checking login…</p>
+
+  return (
+    <>
+      {session ? (
+        <div className="account__session">
+          <p>Signed in as <strong>{session.user.email}</strong></p>
+          <button type="button" onClick={logout} disabled={busy}>Log out</button>
+        </div>
+      ) : (
+        // Keep the game's keyboard controls from catching keys while filling in the form.
+        <form className="account__form" onSubmit={submit} onKeyDown={event => event.stopPropagation()}>
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="email" required />
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" required minLength={signingUp ? 8 : undefined}
+              autoComplete={signingUp ? 'new-password' : 'current-password'} />
+          </label>
+          <div className="account__actions">
+            <button type="submit" disabled={busy}>{signingUp ? 'Sign up' : 'Log in'}</button>
+            <button type="button" className="account__switch" disabled={busy} onClick={() => {
+              setSigningUp(!signingUp)
+              setMessage('')
+            }}>{signingUp ? 'Back to login' : 'Create an account'}</button>
+          </div>
+        </form>
+      )}
+      <p className="account__message" role="status">{message}</p>
+    </>
+  )
+}
+
+export function AccountPanel() {
+  return (
+    <section className="account" aria-labelledby="account-heading">
+      <h2 id="account-heading">Player account</h2>
+      {supabase ? <AccountForm client={supabase} /> : <p>Accounts are unavailable. You can still race as a guest.</p>}
+    </section>
+  )
+}
