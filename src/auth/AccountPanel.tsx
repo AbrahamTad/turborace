@@ -1,20 +1,30 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useState, type FormEvent } from 'react'
+import { useGameStore } from '../gameStore'
 import { supabase } from './supabase'
 
 function AccountForm({ client }: { client: SupabaseClient }) {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const session = useGameStore((state) => state.session)
+  const settings = useGameStore((state) => state.playerSettings)
+  const userId = session?.user.id
   const [signingUp, setSigningUp] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    // Supabase restores the session on reload and reports login changes.
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-    })
-    return () => subscription.unsubscribe()
-  }, [client])
+    if (!userId) return
+
+    // Load settings outside the auth callback and cancel when the player changes.
+    const request = new AbortController()
+    async function loadSettings(id: string) {
+      const { data } = await client.from('player_settings')
+        .select('sound_enabled, control_scheme').eq('user_id', id)
+        .abortSignal(request.signal).maybeSingle()
+      if (!request.signal.aborted && data) useGameStore.getState().setPlayerSettings(id, data)
+    }
+    void loadSettings(userId)
+    return () => request.abort()
+  }, [client, userId])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,6 +84,7 @@ function AccountForm({ client }: { client: SupabaseClient }) {
         <div className="account__session">
           <p>Signed in as <strong>{session.user.email}</strong></p>
           <button type="button" onClick={logout} disabled={busy}>Log out</button>
+          {settings && <p>Saved settings · Sound {settings.sound_enabled ? 'on' : 'off'} · {settings.control_scheme}</p>}
         </div>
       ) : (
         // Keep the game's keyboard controls from catching keys while filling in the form.
@@ -102,6 +113,20 @@ function AccountForm({ client }: { client: SupabaseClient }) {
 }
 
 export function AccountPanel() {
+  useEffect(() => {
+    const { setSession } = useGameStore.getState()
+    if (!supabase) {
+      setSession(null)
+      return
+    }
+
+    // Supabase restores the session and tells the store when login changes.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
   return (
     <section className="account" aria-labelledby="account-heading">
       <h2 id="account-heading">Player account</h2>

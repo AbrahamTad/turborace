@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { useGameStore } from '../gameStore'
 import { CHECKPOINTS, isOffRoad, START, stepRace } from './race'
 import { createCarShadow, createScenery, PLAYER_CAR, preloadRaceImages, prepareRaceImages } from './raceImages'
 import { CAR_Y, drawBackdrop, drawRoad, playerRoadX, projectRoad, VIEW_WIDTH } from './road'
@@ -8,6 +9,7 @@ import { createGround, createRoadsideProps, drawRoadside, preloadRoadside } from
 export class RacingScene extends Phaser.Scene {
   private readonly onReady: () => void
   private state = START
+  private raceVersion = 0
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys
   private road!: Phaser.GameObjects.Graphics
   private roadside!: Phaser.GameObjects.Graphics
@@ -32,6 +34,16 @@ export class RacingScene extends Phaser.Scene {
   // Phaser calls create when the scene starts, before the first update.
   create() {
     this.state = START
+    const store = useGameStore.getState()
+    store.restartRace()
+    this.raceVersion = useGameStore.getState().raceVersion
+    this.sound.mute = store.playerSettings?.sound_enabled === false
+    const unsubscribe = useGameStore.subscribe((current, previous) => {
+      if (current.playerSettings !== previous.playerSettings) {
+        this.sound.mute = current.playerSettings?.sound_enabled === false
+      }
+    })
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.cursors = this.input.keyboard?.createCursorKeys()
     prepareRaceImages(this)
     drawBackdrop(this.add.graphics())
@@ -77,6 +89,16 @@ export class RacingScene extends Phaser.Scene {
 
   // Read the held keys every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
+    const { raceVersion, setProgress } = useGameStore.getState()
+    if (this.raceVersion !== raceVersion) {
+      this.raceVersion = raceVersion
+      this.state = START
+      this.draw()
+      return
+    }
+
+    // Keep movement in Phaser and share progress only when it changes.
+    const { laps, checkpoints } = this.state
     const keys = this.cursors
     this.state = stepRace(this.state, {
       accelerate: keys?.up.isDown ?? false,
@@ -84,12 +106,16 @@ export class RacingScene extends Phaser.Scene {
       // Steering is -1 for left, 1 for right and 0 when both or neither are held.
       steer: Number(keys?.right.isDown ?? false) - Number(keys?.left.isDown ?? false),
     }, delta / 1000)
+    if (this.state.laps !== laps || this.state.checkpoints !== checkpoints) {
+      setProgress(this.state)
+    }
     this.draw()
   }
 
   // Use the same race state to place the car and show speed and lap progress.
   private draw() {
-    const { distance, lateral, lateralSpeed, speed, laps, checkpoints } = this.state
+    const { distance, lateral, lateralSpeed, speed } = this.state
+    const { laps, checkpoints } = useGameStore.getState().progress
     const road = projectRoad(this.state)
     this.updateGround(distance, lateral)
     this.updateScenery(distance, lateral)
