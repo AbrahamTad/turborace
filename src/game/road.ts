@@ -113,6 +113,27 @@ export function playerRoadX(edges: RoadEdge[], lateral: number) {
   return contact.x + lateral * contact.scale
 }
 
+export function projectOpponent(edges: RoadEdge[], distance: number, lateral: number) {
+  // Find this car on the visible stretch, including across the lap line.
+  const first = edges[0].distance
+  const visibleDistance = first + trackOffset(distance - first)
+  const index = edges.findIndex(edge => edge.distance >= visibleDistance)
+  if (index < 0) return null
+
+  const far = edges[index]
+  const near = edges[Math.max(0, index - 1)]
+  const scale = FOCAL_LENGTH / (visibleDistance - far.distance + FOCAL_LENGTH / far.scale)
+  // Interpolate at the wheel height so the tires stay on the road strip.
+  const fraction = near === far ? 0 : (near.scale - scale) / (near.scale - far.scale)
+  const contact = betweenEdges(near, far, fraction)
+  return {
+    x: contact.x + lateral * contact.scale,
+    y: contact.y,
+    size: contact.scale * CAMERA_LAG / FOCAL_LENGTH,
+    alpha: roadVisibility(contact),
+  }
+}
+
 // Distant markings and rails fade into the landscape near the horizon.
 export function roadVisibility(edge: RoadEdge) {
   const fade = Math.max(0, Math.min(1, (edge.scale - 2.15) / 1.6))

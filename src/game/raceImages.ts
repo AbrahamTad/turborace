@@ -1,14 +1,20 @@
 import type Phaser from 'phaser'
-import { curvatureAt } from './race'
-import { HORIZON, VIEW_WIDTH } from './road'
+import { curvatureAt, type RaceState } from './race'
+import { HORIZON, projectOpponent, VIEW_WIDTH, type RoadEdge } from './road'
 
 export const PLAYER_CAR = 'player-car'
 const STRAIGHT = 'road-straight'
 const LEFT = 'road-left'
 const RIGHT = 'road-right'
-// Each crop ends above the road in the original photo.
-const IMAGES = [
+const OPPONENT_IMAGES = [
+  { key: 'opponent-orange', file: 'opponent-orange.webp' },
+  { key: 'opponent-silver', file: 'opponent-silver.webp' },
+  { key: 'opponent-teal', file: 'opponent-teal.webp' },
+]
+const IMAGES: { key: string; file: string; horizon?: number }[] = [
   { key: PLAYER_CAR, file: 'player-car.png' },
+  ...OPPONENT_IMAGES,
+  // Each scenery crop ends above the road in the original photo.
   { key: STRAIGHT, file: 'road-straight.webp', horizon: 372 },
   { key: LEFT, file: 'road-left.webp', horizon: 370 },
   { key: RIGHT, file: 'road-right.webp', horizon: 344 },
@@ -76,6 +82,36 @@ export function createCarShadow(scene: Phaser.Scene) {
     texture.refresh()
   }
   return scene.add.image(0, 0, CAR_SHADOW).setDisplaySize(150, 34)
+}
+
+export function createOpponentView(scene: Phaser.Scene) {
+  const sprites = OPPONENT_IMAGES.map(({ key }) => {
+    const shadow = createCarShadow(scene)
+    if (scene.textures.exists(key)) {
+      return { shadow, car: scene.add.image(0, 0, key).setOrigin(0.5, 1) }
+    }
+    const car = scene.textures.exists(PLAYER_CAR)
+      ? scene.add.image(0, 0, PLAYER_CAR).setOrigin(0.5, 0.875)
+      : null
+    return { shadow, car }
+  })
+
+  return (edges: RoadEdge[], opponents: RaceState[]) => {
+    opponents.forEach(({ distance, lateral }, index) => {
+      const { car, shadow } = sprites[index]
+      const contact = projectOpponent(edges, distance, lateral)
+      const visible = Boolean(contact && contact.alpha > 0 && car)
+      car?.setVisible(visible)
+      shadow.setVisible(visible)
+      if (!contact || !visible || !car) return
+
+      const { x, y, size, alpha } = contact
+      // Draw nearer cars over distant ones and keep each shadow at wheel height.
+      car.setPosition(x, y).setScale(124 * size / car.width).setAlpha(alpha).setDepth(y)
+      shadow.setPosition(x, y - 2 * size).setDisplaySize(132 * size, 28 * size)
+        .setAlpha(alpha).setDepth(y - 0.1)
+    })
+  }
 }
 
 function showScenery(image: Phaser.GameObjects.Image, key: string, alpha: number, x: number) {

@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { create } from 'zustand'
-import { START, type RaceState } from './game/race'
+import { createOpponents, rankRacers, START, type RaceStanding, type RaceState } from './game/race'
 
 interface PlayerSettings {
   sound_enabled: boolean
@@ -13,20 +13,24 @@ interface GameStore {
   session: Session | null | undefined
   playerSettings: PlayerSettings | null
   progress: RaceProgress
+  standings: RaceStanding[]
   raceVersion: number
   setSession: (session: Session | null) => void
   setPlayerSettings: (userId: string, settings: PlayerSettings) => void
   setProgress: (progress: RaceProgress) => void
+  setStandings: (standings: RaceStanding[]) => void
   restartRace: () => void
 }
 
 const startProgress = { laps: START.laps, checkpoints: START.checkpoints }
+const startStandings = rankRacers([START, ...createOpponents()], [])
 
 // React uses selectors. Phaser reads the same store with getState().
 export const useGameStore = create<GameStore>((set) => ({
   session: undefined,
   playerSettings: null,
   progress: startProgress,
+  standings: startStandings,
   raceVersion: 0,
   setSession: (session) => set((state) => {
     const previousUser = state.session?.user.id
@@ -37,6 +41,7 @@ export const useGameStore = create<GameStore>((set) => ({
         session,
         playerSettings: null,
         progress: startProgress,
+        standings: startStandings,
         raceVersion: state.raceVersion + 1,
       }
     }
@@ -46,8 +51,16 @@ export const useGameStore = create<GameStore>((set) => ({
     state.session?.user.id === userId ? { playerSettings } : state
   ),
   setProgress: ({ laps, checkpoints }) => set({ progress: { laps, checkpoints } }),
+  setStandings: (standings) => set((state) => {
+    // Let React skip frames where the order and finish status stay the same.
+    const unchanged = state.standings.every((entry, index) =>
+      entry.racer === standings[index].racer && entry.finished === standings[index].finished
+    )
+    return unchanged ? state : { standings }
+  }),
   restartRace: () => set((state) => ({
     progress: startProgress,
+    standings: startStandings,
     raceVersion: state.raceVersion + 1,
   })),
 }))
