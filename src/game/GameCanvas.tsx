@@ -1,5 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
+import { useGameStore } from '../gameStore'
+import { CHECKPOINTS } from './race'
+
+function RaceControls() {
+  // React only needs an update when a lap or checkpoint changes.
+  const { laps, checkpoints } = useGameStore((state) => state.progress)
+  const restartRace = useGameStore((state) => state.restartRace)
+
+  return (
+    <div className="race-controls">
+      <p className="sr-only" aria-live="polite">
+        Laps {laps}. Checkpoints {checkpoints} of {CHECKPOINTS.length}.
+      </p>
+      <button type="button" onClick={restartRace}>Restart race</button>
+    </div>
+  )
+}
 
 // React shows the loading message and gives Phaser a place to put its canvas.
 export function GameCanvas() {
@@ -66,11 +83,14 @@ export function GameCanvas() {
   }[status]
 
   return (
-    <section className="game" aria-label="Racing track">
-      <div className="game__host" ref={hostRef} aria-hidden="true" />
-      <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
-        {message}
-      </p>
+    <section aria-label="Racing track">
+      <div className="game">
+        <div className="game__host" ref={hostRef} aria-hidden="true" />
+        <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
+          {message}
+        </p>
+      </div>
+      {status === 'ready' && <RaceControls />}
     </section>
   )
 }

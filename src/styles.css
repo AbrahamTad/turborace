@@ -81,6 +81,21 @@ h1 span {
   font: inherit;
 }
 
+.race-controls {
+  margin-top: 0.75rem;
+}
+
+.race-controls button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #596a92;
+  border-radius: 0.5rem;
+  background: #10182d;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .account {
   max-width: 38rem;
   margin-top: 1.75rem;
