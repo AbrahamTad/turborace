@@ -44,6 +44,22 @@ export const START: RaceState = {
   laps: 0,
 }
 
+export const OPPONENTS = [
+  { name: 'Orange', distance: 0, lateral: -3.55, topSpeed: 43 },
+  { name: 'Silver', distance: -5, lateral: 3.55, topSpeed: 49 },
+  { name: 'Teal', distance: -2, lateral: 0.45, topSpeed: 54 },
+]
+export const RACER_NAMES = ['You', ...OPPONENTS.map(({ name }) => name)]
+
+export interface RaceStanding {
+  racer: number
+  finished: boolean
+}
+
+export function createOpponents(): RaceState[] {
+  return OPPONENTS.map(({ distance, lateral }) => ({ ...START, distance, lateral }))
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
@@ -120,4 +136,44 @@ export function stepRace(state: RaceState, controls: Controls, seconds: number):
 
   const { checkpoints, laps } = advanceLap(state, state, position)
   return { ...position, speed, lateralSpeed, checkpoints, laps }
+}
+
+export function stepOpponent(state: RaceState, topSpeed: number, seconds: number): RaceState {
+  const elapsed = clamp(seconds, 0, 0.05)
+  // The lane follows the road centre and the car eases off on bends.
+  const curve = Math.abs(curvatureAt(state.distance))
+  const targetSpeed = topSpeed * (1 - 0.14 * curve / 0.0038)
+  const speed = state.speed + clamp(targetSpeed - state.speed, -18 * elapsed, 16 * elapsed)
+  const position = {
+    distance: state.distance + (state.speed + speed) * 0.5 * elapsed,
+    lateral: state.lateral,
+  }
+  return { ...state, ...position, speed, ...advanceLap(state, state, position) }
+}
+
+export function updateFinishOrder(before: RaceState[], after: RaceState[], finishOrder: number[]) {
+  const crossings = after.flatMap((state, racer) => {
+    const previous = before[racer]
+    if (state.laps === previous.laps || finishOrder.includes(racer)) return []
+
+    // Compare the crossing times when two cars finish in the same frame.
+    const line = (Math.floor(previous.distance / TRACK_LENGTH) + 1) * TRACK_LENGTH
+    return [{ racer, fraction: (line - previous.distance) / (state.distance - previous.distance) }]
+  })
+  return [...finishOrder, ...crossings.sort((a, b) => a.fraction - b.fraction).map(({ racer }) => racer)]
+}
+
+export function rankRacers(states: RaceState[], finishOrder: number[]): RaceStanding[] {
+  const onTrack = states.map((state, racer) => ({
+    racer,
+    checkpoints: state.checkpoints,
+    distance: state.distance < 0 ? state.distance : trackOffset(state.distance),
+  }))
+    .filter(({ racer }) => !finishOrder.includes(racer))
+    .sort((a, b) => b.checkpoints - a.checkpoints || b.distance - a.distance)
+
+  return [
+    ...finishOrder.map((racer) => ({ racer, finished: true })),
+    ...onTrack.map(({ racer }) => ({ racer, finished: false })),
+  ]
 }

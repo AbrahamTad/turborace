@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
 import { useGameStore } from '../gameStore'
-import { CHECKPOINTS } from './race'
+import { CHECKPOINTS, RACER_NAMES } from './race'
 
 function RaceControls() {
   // React only needs an update when a lap or checkpoint changes.
   const { laps, checkpoints } = useGameStore((state) => state.progress)
   const restartRace = useGameStore((state) => state.restartRace)
+  const standings = useGameStore((state) => state.standings)
+  const finishers = standings.filter((entry) => entry.finished)
 
   return (
     <div className="race-controls">
@@ -14,6 +16,14 @@ function RaceControls() {
         Laps {laps}. Checkpoints {checkpoints} of {CHECKPOINTS.length}.
       </p>
       <button type="button" onClick={restartRace}>Restart race</button>
+      {finishers.length > 0 && (
+        <div aria-live="polite">
+          <h2>Finishing order</h2>
+          <ol>
+            {finishers.map(({ racer }) => <li key={racer}>{RACER_NAMES[racer]}</li>)}
+          </ol>
+        </div>
+      )}
     </div>
   )
 }
