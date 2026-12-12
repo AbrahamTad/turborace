@@ -1,33 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
 import { useGameStore } from '../gameStore'
-import { RACER_NAMES } from './race'
 import { RaceHud } from './RaceHud'
-
-function RaceControls() {
-  const restartRace = useGameStore((state) => state.restartRace)
-  const standings = useGameStore((state) => state.standings)
-  const finishers = standings.filter((entry) => entry.finished)
-
-  return (
-    <div className="race-controls">
-      <button type="button" onClick={restartRace}>Restart race</button>
-      {finishers.length > 0 && (
-        <div aria-live="polite">
-          <h2>Finishing order</h2>
-          <ol>
-            {finishers.map(({ racer }) => <li key={racer}>{RACER_NAMES[racer]}</li>)}
-          </ol>
-        </div>
-      )}
-    </div>
-  )
-}
+import { RaceScreen } from './RaceScreen'
 
 // React shows the loading message and gives Phaser a place to put its canvas.
 export function GameCanvas() {
   const hostRef = useRef<HTMLDivElement>(null)
+  const actionRef = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const phase = useGameStore((state) => state.phase)
+  const setPhase = useGameStore((state) => state.setPhase)
 
   useEffect(() => {
     const host = hostRef.current!
@@ -82,6 +65,27 @@ export function GameCanvas() {
     return stop
   }, [])
 
+  useEffect(() => {
+    if (status !== 'ready') return
+    // Focus the main action after each screen change.
+    if (!document.activeElement?.closest('.account')) actionRef.current?.focus({ preventScroll: true })
+  }, [status, phase])
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return
+      if (event.target instanceof Element && event.target.closest('.account')) return
+      const { phase, setPhase } = useGameStore.getState()
+      if (phase === 'running' || phase === 'paused') {
+        event.preventDefault()
+        setPhase(phase === 'running' ? 'paused' : 'running')
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [])
+
   const message = {
     loading: 'Loading game…',
     ready: 'Racing track ready.',
@@ -89,15 +93,31 @@ export function GameCanvas() {
   }[status]
 
   return (
-    <section aria-label="Racing track">
-      {status === 'ready' && <RaceHud />}
-      <div className="game">
+    <section className="race" aria-label="Racing track">
+      {status === 'ready' && phase === 'running' && (
+        <div className="race-toolbar">
+          <RaceHud />
+          <button ref={actionRef} className="race-button" type="button" onClick={() => setPhase('paused')}>
+            Pause
+          </button>
+        </div>
+      )}
+      <div className={status === 'ready' && phase !== 'running' ? 'game game--hidden' : 'game'}>
         <div className="game__host" ref={hostRef} aria-hidden="true" />
         <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
           {message}
         </p>
       </div>
-      {status === 'ready' && <RaceControls />}
+      {status === 'ready' && phase === 'running' && (
+        <p className="driving-controls">
+          <span><kbd>↑</kbd> Accelerate</span>
+          <span><kbd>↓</kbd> Brake</span>
+          <span><kbd>←</kbd> Steer left</span>
+          <span><kbd>→</kbd> Steer right</span>
+          <span><kbd>Esc</kbd> Pause</span>
+        </p>
+      )}
+      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef} />}
     </section>
   )
 }

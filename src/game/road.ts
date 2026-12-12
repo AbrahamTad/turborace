@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { CHECKPOINTS, curvatureAt, ROAD_HALF_WIDTH, trackOffset, type RaceState } from './race'
+import { CHECKPOINTS, curvatureAt, LANE_CENTRES, LANE_WIDTH, ROAD_HALF_WIDTH, trackOffset, type RaceState } from './race'
 
 export const VIEW_WIDTH = 960
 export const VIEW_HEIGHT = 540
@@ -14,6 +14,7 @@ export const FOCAL_LENGTH = 490
 export const CAMERA_HEIGHT = (CAR_Y - HORIZON) * CAMERA_LAG / FOCAL_LENGTH
 const SEGMENT_LENGTH = 5
 const DRAW_SEGMENTS = 46
+const LANE_DIVIDERS = [-LANE_WIDTH / 2, LANE_WIDTH / 2].map(position => position / ROAD_HALF_WIDTH)
 
 export interface RoadEdge {
   distance: number
@@ -149,13 +150,19 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     const offset = trackOffset(near.distance)
     const alpha = roadVisibility(near)
     // Let the distant asphalt pick up a little light from the sky.
-    const shade = Math.round(54 + 8 * Math.max(0, 1 - (near.y - HORIZON) / 150))
-    const asphalt = ((shade - 2) << 16) | (shade << 8) | (shade + 4)
+    const grain = Math.sin(offset * 0.37) * 1.3
+    const shade = Math.round(53 + grain + 10 * Math.max(0, 1 - (near.y - HORIZON) / 150))
+    const asphalt = ((shade - 2) << 16) | (shade << 8) | (shade + 5)
     strip(graphics, near, far, -GUARDRAIL_OFFSET, -ROAD_SHOULDER, 0x27292a, alpha * 0.38)
     strip(graphics, near, far, ROAD_SHOULDER, GUARDRAIL_OFFSET, 0x27292a, alpha * 0.38)
     strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x777269, alpha * 0.7)
     strip(graphics, near, far, 1, ROAD_SHOULDER, 0x777269, alpha * 0.7)
     strip(graphics, near, far, -1, 1, asphalt, alpha)
+    // Soft wheel wear breaks up the asphalt without bending the lane lines.
+    for (const lane of LANE_CENTRES) {
+      const centre = lane / ROAD_HALF_WIDTH
+      strip(graphics, near, far, centre - 0.16, centre + 0.16, 0x22242a, alpha * 0.13)
+    }
     strip(graphics, near, far, -1, -0.98, 0xc9c9c2, alpha)
     strip(graphics, near, far, 0.98, 1, 0xc9c9c2, alpha)
 
@@ -163,7 +170,11 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     if (offset === 0) {
       drawFinish(graphics, near, far, alpha)
     } else {
-      if (offset % 30 < 10) strip(graphics, near, far, -0.012, 0.012, 0xd5d6d4, alpha)
+      if (offset % 15 < 5) {
+        for (const line of LANE_DIVIDERS) {
+          strip(graphics, near, far, line - 0.012, line + 0.012, 0xe7e6df, alpha)
+        }
+      }
       if (CHECKPOINTS.includes(offset)) {
         const end = betweenEdges(near, far, 0.12)
         strip(graphics, near, end, -0.93, -0.72, 0xd5bc8a, alpha)

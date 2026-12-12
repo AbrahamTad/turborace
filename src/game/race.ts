@@ -1,6 +1,11 @@
 // Track length and checkpoint positions are measured in metres.
 export const TRACK_LENGTH = 900
 export const ROAD_HALF_WIDTH = 6.5
+export const LANE_WIDTH = ROAD_HALF_WIDTH * 2 / 3
+export const LANE_CENTRES = [-LANE_WIDTH, 0, LANE_WIDTH]
+export const CAR_WIDTH = 2.55
+export const CAR_LENGTH = 4.6
+export const CAR_ROAD_LIMIT = ROAD_HALF_WIDTH - CAR_WIDTH / 2
 export const CHECKPOINTS = [200, 440, 680]
 export const GATES = [0, ...CHECKPOINTS]
 
@@ -35,7 +40,7 @@ export interface RaceState extends Position, LapProgress {
   lateralSpeed: number
 }
 
-interface Controls {
+export interface Controls {
   accelerate: boolean
   brake: boolean
   steer: number
@@ -52,9 +57,9 @@ export const START: RaceState = {
 }
 
 export const OPPONENTS = [
-  { name: 'Orange', distance: 0, lateral: -3.55, topSpeed: 43 },
-  { name: 'Silver', distance: -5, lateral: 3.55, topSpeed: 49 },
-  { name: 'Teal', distance: -2, lateral: 0.45, topSpeed: 54 },
+  { name: 'Orange', distance: 0, lane: 0, topSpeed: 43 },
+  { name: 'Silver', distance: -5, lane: 2, topSpeed: 49 },
+  { name: 'Teal', distance: -2, lane: 1, topSpeed: 54 },
 ]
 export const RACER_NAMES = ['You', ...OPPONENTS.map(({ name }) => name)]
 
@@ -63,11 +68,17 @@ export interface RaceStanding {
   finished: boolean
 }
 
-export function createOpponents(): RaceState[] {
-  return OPPONENTS.map(({ distance, lateral }) => ({ ...START, distance, lateral }))
+export interface OpponentState extends RaceState {
+  targetLane: number
 }
 
-function clamp(value: number, min: number, max: number) {
+export function createOpponents(): OpponentState[] {
+  return OPPONENTS.map(({ distance, lane }) => ({
+    ...START, distance, lateral: LANE_CENTRES[lane], targetLane: lane,
+  }))
+}
+
+export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
 
@@ -120,7 +131,7 @@ export function advanceLap(progress: LapProgress, from: Position, to: Position):
   return { checkpoints, laps }
 }
 
-export function stepRace(state: RaceState, controls: Controls, seconds: number): RaceState {
+export function movePlayer(state: RaceState, controls: Controls, seconds: number): RaceState {
   // Limit each step to keep movement steady after a slow frame.
   const elapsed = clamp(seconds, 0, 0.05)
   const acceleration = controls.brake ? -40 : controls.accelerate ? 24 : -9
@@ -136,26 +147,19 @@ export function stepRace(state: RaceState, controls: Controls, seconds: number):
   // Ease toward the new steering speed for smoother turns.
   const lateralSpeed = state.lateralSpeed
     + (targetLateralSpeed - state.lateralSpeed) * (1 - Math.exp(-9 * elapsed))
-  const position = {
+  const lateral = clamp(state.lateral + lateralSpeed * elapsed, -CAR_ROAD_LIMIT, CAR_ROAD_LIMIT)
+  return {
+    ...state,
     distance: state.distance + (state.speed + speed) * 0.5 * elapsed,
-    lateral: clamp(state.lateral + lateralSpeed * elapsed, -13, 13),
+    lateral,
+    speed,
+    lateralSpeed: Math.abs(lateral) === CAR_ROAD_LIMIT ? 0 : lateralSpeed,
   }
-
-  const { checkpoints, laps } = advanceLap(state, state, position)
-  return { ...position, speed, lateralSpeed, checkpoints, laps }
 }
 
-export function stepOpponent(state: RaceState, topSpeed: number, seconds: number): RaceState {
-  const elapsed = clamp(seconds, 0, 0.05)
-  // The lane follows the road centre and the car eases off on bends.
-  const curve = Math.abs(curvatureAt(state.distance))
-  const targetSpeed = topSpeed * (1 - 0.14 * curve / 0.0038)
-  const speed = state.speed + clamp(targetSpeed - state.speed, -18 * elapsed, 16 * elapsed)
-  const position = {
-    distance: state.distance + (state.speed + speed) * 0.5 * elapsed,
-    lateral: state.lateral,
-  }
-  return { ...state, ...position, speed, ...advanceLap(state, state, position) }
+export function stepRace(state: RaceState, controls: Controls, seconds: number): RaceState {
+  const next = movePlayer(state, controls, seconds)
+  return { ...next, ...advanceLap(state, state, next) }
 }
 
 function nextLapLine(distance: number) {
@@ -166,25 +170,25 @@ function lineCrossingFraction(from: Position, to: Position) {
   return (nextLapLine(from.distance) - from.distance) / (to.distance - from.distance)
 }
 
-export function stepRaceClock(clock: RaceClock, from: RaceState, to: RaceState, deltaMs: number): RaceClock {
+export function stepRaceClock(clock: RaceClock, from: RaceState, to: RaceState, deltaMs: number, travelFraction = 1): RaceClock {
   const raceMs = clock.raceMs + deltaMs
   if (to.distance < TRACK_LENGTH || to.distance < nextLapLine(from.distance)) {
     return { raceMs, lapMs: clock.lapMs + deltaMs }
   }
 
-  const beforeLine = deltaMs * lineCrossingFraction(from, to)
+  const beforeLine = deltaMs * travelFraction * lineCrossingFraction(from, to)
   // Keep the finish time at the line. An invalid lap starts a fresh attempt.
   if (to.laps > from.laps) return { raceMs: clock.raceMs + beforeLine, lapMs: clock.lapMs + beforeLine }
   return { raceMs, lapMs: deltaMs - beforeLine }
 }
 
-export function updateFinishOrder(before: RaceState[], after: RaceState[], finishOrder: number[]) {
+export function updateFinishOrder(before: RaceState[], after: RaceState[], finishOrder: number[], travelFractions?: number[]) {
   const crossings = after.flatMap((state, racer) => {
     const previous = before[racer]
     if (state.laps === previous.laps || finishOrder.includes(racer)) return []
 
     // Compare the crossing times when two cars finish in the same frame.
-    return [{ racer, fraction: lineCrossingFraction(previous, state) }]
+    return [{ racer, fraction: lineCrossingFraction(previous, state) * (travelFractions?.[racer] ?? 1) }]
   })
   return [...finishOrder, ...crossings.sort((a, b) => a.fraction - b.fraction).map(({ racer }) => racer)]
 }

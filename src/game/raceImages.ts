@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { curvatureAt, type RaceState } from './race'
 import { HORIZON, projectOpponent, VIEW_WIDTH, type RoadEdge } from './road'
+import type { CarPose } from './crashEffects'
 
 export const PLAYER_CAR = 'player-car'
 const STRAIGHT = 'road-straight'
@@ -84,6 +85,23 @@ export function createCarShadow(scene: Phaser.Scene) {
   return scene.add.image(0, 0, CAR_SHADOW).setDisplaySize(150, 34)
 }
 
+export function placeCar(
+  car: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics,
+  shadow: Phaser.GameObjects.Image,
+  x: number,
+  y: number,
+  size: number,
+  steeringAngle: number,
+  pose: CarPose,
+) {
+  // Both objects follow the same wheel anchor through a jolt.
+  const wheelX = x + pose.x * size
+  const wheelY = y + pose.y * size
+  const rotation = steeringAngle + pose.angle
+  car.setPosition(wheelX, wheelY).setRotation(rotation)
+  shadow.setPosition(wheelX, wheelY - 2 * size).setRotation(rotation)
+}
+
 export function createOpponentView(scene: Phaser.Scene) {
   const sprites = OPPONENT_IMAGES.map(({ key }) => {
     const shadow = createCarShadow(scene)
@@ -96,8 +114,8 @@ export function createOpponentView(scene: Phaser.Scene) {
     return { shadow, car }
   })
 
-  return (edges: RoadEdge[], opponents: RaceState[]) => {
-    opponents.forEach(({ distance, lateral }, index) => {
+  return (edges: RoadEdge[], opponents: RaceState[], pose: (index: number) => CarPose) => {
+    opponents.forEach(({ distance, lateral, lateralSpeed }, index) => {
       const { car, shadow } = sprites[index]
       const contact = projectOpponent(edges, distance, lateral)
       const visible = Boolean(contact && contact.alpha > 0 && car)
@@ -107,8 +125,9 @@ export function createOpponentView(scene: Phaser.Scene) {
 
       const { x, y, size, alpha } = contact
       // Draw nearer cars over distant ones and keep each shadow at wheel height.
-      car.setPosition(x, y).setScale(124 * size / car.width).setAlpha(alpha).setDepth(y)
-      shadow.setPosition(x, y - 2 * size).setDisplaySize(132 * size, 28 * size)
+      placeCar(car, shadow, x, y, size, lateralSpeed * 0.008, pose(index + 1))
+      car.setScale(124 * size / car.width).setAlpha(alpha).setDepth(y)
+      shadow.setDisplaySize(132 * size, 28 * size)
         .setAlpha(alpha).setDepth(y - 0.1)
     })
   }
