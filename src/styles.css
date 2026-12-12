@@ -34,6 +34,76 @@ h1 span {
   color: #62d8ff;
 }
 
+.race-hud {
+  display: grid;
+  grid-template-columns: 1.05fr 0.9fr 1.05fr 1fr 1fr;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0 0 0.5rem;
+  border: 1px solid #495a7b;
+  border-radius: 0.75rem;
+  background: #394a68;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-hud > div {
+  min-width: 0;
+  padding: clamp(0.55rem, 1.2vw, 0.95rem);
+  background: #10182d;
+}
+
+.race-hud > .race-hud__speed {
+  background: linear-gradient(135deg, #19354d, #10182d);
+}
+
+.race-hud dt {
+  color: #b7c4df;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.race-hud dd {
+  margin: 0.15rem 0 0;
+  font-size: clamp(1.05rem, 2.8vw, 1.75rem);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.race-hud dd span {
+  color: #b7c4df;
+  font-size: 0.7rem;
+}
+
+.race-hud__speed dd:first-of-type {
+  color: #8be4ff;
+}
+
+.race-hud .race-hud__checkpoints,
+.race-hud .race-hud__notice {
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+}
+
+.race-hud .race-hud__notice {
+  color: #ffd28b;
+}
+
+@media (max-width: 37.5rem) {
+  .race-hud {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .race-hud > div {
+    grid-column: span 2;
+  }
+
+  .race-hud > .race-hud__clock {
+    grid-column: span 3;
+  }
+}
+
 .game {
   position: relative;
   aspect-ratio: 16 / 9;

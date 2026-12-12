@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { create } from 'zustand'
-import { createOpponents, rankRacers, START, type RaceStanding, type RaceState } from './game/race'
+import { createOpponents, rankRacers, START, START_CLOCK, type RaceClock, type RaceStanding, type RaceState } from './game/race'
 
 interface PlayerSettings {
   sound_enabled: boolean
@@ -8,22 +8,26 @@ interface PlayerSettings {
 }
 
 type RaceProgress = Pick<RaceState, 'laps' | 'checkpoints'>
+type RaceTelemetry = RaceClock & { speedKph: number; offRoad: boolean }
 
 interface GameStore {
   session: Session | null | undefined
   playerSettings: PlayerSettings | null
   progress: RaceProgress
   standings: RaceStanding[]
+  telemetry: RaceTelemetry
   raceVersion: number
   setSession: (session: Session | null) => void
   setPlayerSettings: (userId: string, settings: PlayerSettings) => void
   setProgress: (progress: RaceProgress) => void
   setStandings: (standings: RaceStanding[]) => void
+  setTelemetry: (telemetry: RaceTelemetry) => void
   restartRace: () => void
 }
 
 const startProgress = { laps: START.laps, checkpoints: START.checkpoints }
 const startStandings = rankRacers([START, ...createOpponents()], [])
+const startTelemetry = { ...START_CLOCK, speedKph: 0, offRoad: false }
 
 // React uses selectors. Phaser reads the same store with getState().
 export const useGameStore = create<GameStore>((set) => ({
@@ -31,6 +35,7 @@ export const useGameStore = create<GameStore>((set) => ({
   playerSettings: null,
   progress: startProgress,
   standings: startStandings,
+  telemetry: startTelemetry,
   raceVersion: 0,
   setSession: (session) => set((state) => {
     const previousUser = state.session?.user.id
@@ -42,6 +47,7 @@ export const useGameStore = create<GameStore>((set) => ({
         playerSettings: null,
         progress: startProgress,
         standings: startStandings,
+        telemetry: startTelemetry,
         raceVersion: state.raceVersion + 1,
       }
     }
@@ -58,9 +64,16 @@ export const useGameStore = create<GameStore>((set) => ({
     )
     return unchanged ? state : { standings }
   }),
+  setTelemetry: (telemetry) => set((state) => {
+    const previous = state.telemetry
+    const unchanged = previous.speedKph === telemetry.speedKph && previous.offRoad === telemetry.offRoad
+      && previous.raceMs === telemetry.raceMs && previous.lapMs === telemetry.lapMs
+    return unchanged ? state : { telemetry }
+  }),
   restartRace: () => set((state) => ({
     progress: startProgress,
     standings: startStandings,
+    telemetry: startTelemetry,
     raceVersion: state.raceVersion + 1,
   })),
 }))

@@ -23,6 +23,13 @@ interface LapProgress {
   laps: number
 }
 
+export interface RaceClock {
+  raceMs: number
+  lapMs: number
+}
+
+export const START_CLOCK: RaceClock = { raceMs: 0, lapMs: 0 }
+
 export interface RaceState extends Position, LapProgress {
   speed: number
   lateralSpeed: number
@@ -151,14 +158,33 @@ export function stepOpponent(state: RaceState, topSpeed: number, seconds: number
   return { ...state, ...position, speed, ...advanceLap(state, state, position) }
 }
 
+function nextLapLine(distance: number) {
+  return (Math.floor(distance / TRACK_LENGTH) + 1) * TRACK_LENGTH
+}
+
+function lineCrossingFraction(from: Position, to: Position) {
+  return (nextLapLine(from.distance) - from.distance) / (to.distance - from.distance)
+}
+
+export function stepRaceClock(clock: RaceClock, from: RaceState, to: RaceState, deltaMs: number): RaceClock {
+  const raceMs = clock.raceMs + deltaMs
+  if (to.distance < TRACK_LENGTH || to.distance < nextLapLine(from.distance)) {
+    return { raceMs, lapMs: clock.lapMs + deltaMs }
+  }
+
+  const beforeLine = deltaMs * lineCrossingFraction(from, to)
+  // Keep the finish time at the line. An invalid lap starts a fresh attempt.
+  if (to.laps > from.laps) return { raceMs: clock.raceMs + beforeLine, lapMs: clock.lapMs + beforeLine }
+  return { raceMs, lapMs: deltaMs - beforeLine }
+}
+
 export function updateFinishOrder(before: RaceState[], after: RaceState[], finishOrder: number[]) {
   const crossings = after.flatMap((state, racer) => {
     const previous = before[racer]
     if (state.laps === previous.laps || finishOrder.includes(racer)) return []
 
     // Compare the crossing times when two cars finish in the same frame.
-    const line = (Math.floor(previous.distance / TRACK_LENGTH) + 1) * TRACK_LENGTH
-    return [{ racer, fraction: (line - previous.distance) / (state.distance - previous.distance) }]
+    return [{ racer, fraction: lineCrossingFraction(previous, state) }]
   })
   return [...finishOrder, ...crossings.sort((a, b) => a.fraction - b.fraction).map(({ racer }) => racer)]
 }
