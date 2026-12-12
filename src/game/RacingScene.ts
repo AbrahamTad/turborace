@@ -51,10 +51,20 @@ export class RacingScene extends Phaser.Scene {
       if (current.playerSettings !== previous.playerSettings) {
         this.sound.mute = current.playerSettings?.sound_enabled === false
       }
+      if (current.phase !== previous.phase || current.raceVersion !== previous.raceVersion) {
+        this.input.keyboard?.resetKeys()
+      }
+      if (current.phase !== previous.phase) {
+        if (current.phase === 'running') this.input.keyboard?.enableGlobalCapture()
+        else this.input.keyboard?.disableGlobalCapture()
+      }
       if (current.raceVersion !== previous.raceVersion && this.scene.isPaused()) this.scene.resume()
     })
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.cursors = this.input.keyboard?.createCursorKeys()
+    // Keep Space available for the browser to activate buttons.
+    this.input.keyboard?.removeCapture('SPACE,SHIFT')
+    this.input.keyboard?.disableGlobalCapture()
     prepareRaceImages(this)
     drawBackdrop(this.add.graphics())
     this.updateGround = createGround(this)
@@ -99,7 +109,7 @@ export class RacingScene extends Phaser.Scene {
 
   // Read the held keys every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
-    const { raceVersion, setProgress, setStandings, setTelemetry } = useGameStore.getState()
+    const { raceVersion, phase, setProgress, setTelemetry, setPhase } = useGameStore.getState()
     if (this.raceVersion !== raceVersion) {
       this.raceVersion = raceVersion
       this.resetGrid()
@@ -107,11 +117,17 @@ export class RacingScene extends Phaser.Scene {
       return
     }
 
+    const seconds = delta / 1000
+    // Let the remaining opponents finish while the player's result stays fixed.
+    if (phase === 'finished' && this.finishOrder.length < OPPONENTS.length + 1) {
+      this.advanceOpponents(this.state, seconds)
+    }
+    if (phase !== 'running') return
+
     // Keep movement in Phaser and share progress only when it changes.
     const previous = this.state
     const keys = this.cursors
     const accelerate = keys?.up.isDown ?? false
-    const seconds = delta / 1000
     this.state = stepRace(this.state, {
       accelerate,
       brake: keys?.down.isDown ?? false,
@@ -123,25 +139,15 @@ export class RacingScene extends Phaser.Scene {
     }
     // Let the player set the grid in motion with the accelerator.
     this.raceStarted ||= accelerate
-    const playerWasFinished = this.finishOrder.includes(0)
     if (this.raceStarted) {
-      const before = [previous, ...this.opponents]
-      this.opponents = this.opponents.map((state, index) => stepOpponent(state, OPPONENTS[index].topSpeed, seconds))
-      const after = [this.state, ...this.opponents]
-      if (this.finishOrder.length < after.length && after.some((state, index) => state.laps !== before[index].laps)) {
-        this.finishOrder = updateFinishOrder(before, after, this.finishOrder)
-      }
-      setStandings(rankRacers(after, this.finishOrder))
-    }
-
-    // Phaser skips scene updates while paused, so paused time is never added.
-    if (this.raceStarted && !playerWasFinished) {
+      this.advanceOpponents(previous, seconds)
       this.clock = stepRaceClock(this.clock, previous, this.state, delta)
     }
 
     // Publish the HUD ten times a second and immediately at the finish line.
+    const finished = this.finishOrder.includes(0)
     this.hudRefreshMs += delta
-    if (this.hudRefreshMs >= 100 || (!playerWasFinished && this.finishOrder.includes(0))) {
+    if (this.hudRefreshMs >= 100 || finished) {
       this.hudRefreshMs %= 100
       setTelemetry({
         ...this.clock,
@@ -150,6 +156,17 @@ export class RacingScene extends Phaser.Scene {
       })
     }
     this.draw()
+    if (finished) setPhase('finished')
+  }
+
+  private advanceOpponents(previousPlayer: typeof START, seconds: number) {
+    const before = [previousPlayer, ...this.opponents]
+    this.opponents = this.opponents.map((state, index) => stepOpponent(state, OPPONENTS[index].topSpeed, seconds))
+    const after = [this.state, ...this.opponents]
+    if (after.some((state, index) => state.laps !== before[index].laps)) {
+      this.finishOrder = updateFinishOrder(before, after, this.finishOrder)
+    }
+    useGameStore.getState().setStandings(rankRacers(after, this.finishOrder))
   }
 
   private draw() {

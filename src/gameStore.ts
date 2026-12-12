@@ -9,6 +9,7 @@ interface PlayerSettings {
 
 type RaceProgress = Pick<RaceState, 'laps' | 'checkpoints'>
 type RaceTelemetry = RaceClock & { speedKph: number; offRoad: boolean }
+export type RacePhase = 'menu' | 'running' | 'paused' | 'finished'
 
 interface GameStore {
   session: Session | null | undefined
@@ -17,12 +18,14 @@ interface GameStore {
   standings: RaceStanding[]
   telemetry: RaceTelemetry
   raceVersion: number
+  phase: RacePhase
   setSession: (session: Session | null) => void
   setPlayerSettings: (userId: string, settings: PlayerSettings) => void
   setProgress: (progress: RaceProgress) => void
   setStandings: (standings: RaceStanding[]) => void
   setTelemetry: (telemetry: RaceTelemetry) => void
-  restartRace: () => void
+  setPhase: (phase: RacePhase) => void
+  restartRace: (phase?: 'menu' | 'running') => void
 }
 
 const startProgress = { laps: START.laps, checkpoints: START.checkpoints }
@@ -37,6 +40,7 @@ export const useGameStore = create<GameStore>((set) => ({
   standings: startStandings,
   telemetry: startTelemetry,
   raceVersion: 0,
+  phase: 'menu',
   setSession: (session) => set((state) => {
     const previousUser = state.session?.user.id
     const nextUser = session?.user.id
@@ -48,6 +52,7 @@ export const useGameStore = create<GameStore>((set) => ({
         progress: startProgress,
         standings: startStandings,
         telemetry: startTelemetry,
+        phase: 'menu',
         raceVersion: state.raceVersion + 1,
       }
     }
@@ -70,10 +75,12 @@ export const useGameStore = create<GameStore>((set) => ({
       && previous.raceMs === telemetry.raceMs && previous.lapMs === telemetry.lapMs
     return unchanged ? state : { telemetry }
   }),
-  restartRace: () => set((state) => ({
+  setPhase: (phase) => set({ phase }),
+  restartRace: (phase = 'menu') => set((state) => ({
     progress: startProgress,
     standings: startStandings,
     telemetry: startTelemetry,
+    phase,
     raceVersion: state.raceVersion + 1,
   })),
 }))

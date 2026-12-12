@@ -1,9 +1,9 @@
 import { useGameStore } from '../gameStore'
 import { CHECKPOINTS } from './race'
 
-const PLACES = ['1st', '2nd', '3rd', '4th']
+export const PLACES = ['1st', '2nd', '3rd', '4th']
 
-function formatTime(ms: number) {
+export function formatTime(ms: number) {
   const tenths = Math.floor(ms / 100)
   const minutes = String(Math.floor(tenths / 600)).padStart(2, '0')
   const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, '0')
