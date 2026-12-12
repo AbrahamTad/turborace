@@ -14,6 +14,7 @@ export function RaceHud() {
   const { speedKph, offRoad, raceMs, lapMs } = useGameStore((state) => state.telemetry)
   const { laps, checkpoints } = useGameStore((state) => state.progress)
   const standings = useGameStore((state) => state.standings)
+  const collision = useGameStore((state) => state.collision)
   const position = standings.findIndex(({ racer }) => racer === 0)
   const finished = standings[position].finished
   const checkpointCount = finished ? CHECKPOINTS.length : checkpoints
@@ -23,7 +24,9 @@ export function RaceHud() {
       <div className="race-hud__speed">
         <dt>Speed</dt>
         <dd>{speedKph} <span>km/h</span></dd>
-        {offRoad && <dd className="race-hud__notice">Off road</dd>}
+        {(collision || offRoad) && (
+          <dd className="race-hud__notice" role="status">{collision ? 'Car contact' : 'Off road'}</dd>
+        )}
       </div>
       <div>
         <dt>Position</dt>

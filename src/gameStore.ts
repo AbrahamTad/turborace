@@ -19,12 +19,14 @@ interface GameStore {
   telemetry: RaceTelemetry
   raceVersion: number
   phase: RacePhase
+  collision: boolean
   setSession: (session: Session | null) => void
   setPlayerSettings: (userId: string, settings: PlayerSettings) => void
   setProgress: (progress: RaceProgress) => void
   setStandings: (standings: RaceStanding[]) => void
   setTelemetry: (telemetry: RaceTelemetry) => void
   setPhase: (phase: RacePhase) => void
+  setCollision: (collision: boolean) => void
   restartRace: (phase?: 'menu' | 'running') => void
 }
 
@@ -41,6 +43,7 @@ export const useGameStore = create<GameStore>((set) => ({
   telemetry: startTelemetry,
   raceVersion: 0,
   phase: 'menu',
+  collision: false,
   setSession: (session) => set((state) => {
     const previousUser = state.session?.user.id
     const nextUser = session?.user.id
@@ -53,6 +56,7 @@ export const useGameStore = create<GameStore>((set) => ({
         standings: startStandings,
         telemetry: startTelemetry,
         phase: 'menu',
+        collision: false,
         raceVersion: state.raceVersion + 1,
       }
     }
@@ -76,11 +80,13 @@ export const useGameStore = create<GameStore>((set) => ({
     return unchanged ? state : { telemetry }
   }),
   setPhase: (phase) => set({ phase }),
+  setCollision: (collision) => set({ collision }),
   restartRace: (phase = 'menu') => set((state) => ({
     progress: startProgress,
     standings: startStandings,
     telemetry: startTelemetry,
     phase,
+    collision: false,
     raceVersion: state.raceVersion + 1,
   })),
 }))
