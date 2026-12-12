@@ -157,6 +157,7 @@ export function movePlayer(state: RaceState, controls: Controls, seconds: number
   }
 }
 
+//calculate new speed, lateral position and lap progress based on the current state, controls and elapsed time
 export function stepRace(state: RaceState, controls: Controls, seconds: number): RaceState {
   const next = movePlayer(state, controls, seconds)
   return { ...next, ...advanceLap(state, state, next) }
