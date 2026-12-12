@@ -25,7 +25,7 @@ export function RaceHud() {
         <dt>Speed</dt>
         <dd>{speedKph} <span>km/h</span></dd>
         {(collision || offRoad) && (
-          <dd className="race-hud__notice" role="status">{collision ? 'Car contact' : 'Off road'}</dd>
+          <dd className="race-hud__notice" role="status">{collision ? 'CRASH!' : 'Off road'}</dd>
         )}
       </div>
       <div>

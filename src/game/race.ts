@@ -5,6 +5,7 @@ export const LANE_WIDTH = ROAD_HALF_WIDTH * 2 / 3
 export const LANE_CENTRES = [-LANE_WIDTH, 0, LANE_WIDTH]
 export const CAR_WIDTH = 2.55
 export const CAR_LENGTH = 4.6
+export const CAR_ROAD_LIMIT = ROAD_HALF_WIDTH - CAR_WIDTH / 2
 export const CHECKPOINTS = [200, 440, 680]
 export const GATES = [0, ...CHECKPOINTS]
 
@@ -146,14 +147,13 @@ export function movePlayer(state: RaceState, controls: Controls, seconds: number
   // Ease toward the new steering speed for smoother turns.
   const lateralSpeed = state.lateralSpeed
     + (targetLateralSpeed - state.lateralSpeed) * (1 - Math.exp(-9 * elapsed))
-  const roadLimit = ROAD_HALF_WIDTH - CAR_WIDTH / 2
-  const lateral = clamp(state.lateral + lateralSpeed * elapsed, -roadLimit, roadLimit)
+  const lateral = clamp(state.lateral + lateralSpeed * elapsed, -CAR_ROAD_LIMIT, CAR_ROAD_LIMIT)
   return {
     ...state,
     distance: state.distance + (state.speed + speed) * 0.5 * elapsed,
     lateral,
     speed,
-    lateralSpeed: Math.abs(lateral) === roadLimit ? 0 : lateralSpeed,
+    lateralSpeed: Math.abs(lateral) === CAR_ROAD_LIMIT ? 0 : lateralSpeed,
   }
 }
 
