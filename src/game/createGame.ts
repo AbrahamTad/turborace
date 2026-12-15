@@ -1,9 +1,10 @@
 import Phaser from 'phaser'
 import { RacingScene } from './RacingScene'
+import type { DrivingAction } from './race'
 import { VIEW_HEIGHT, VIEW_WIDTH } from './road'
 
 // GameCanvas gives Phaser a place to draw and a function to call when ready.
-export function createGame(parent: HTMLElement, onReady: () => void) {
+export function createGame(parent: HTMLElement, heldControls: ReadonlySet<DrivingAction>, onReady: () => void) {
   return new Phaser.Game({
     type: Phaser.AUTO,
     parent,
@@ -15,6 +16,6 @@ export function createGame(parent: HTMLElement, onReady: () => void) {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: new RacingScene(onReady),
+    scene: new RacingScene(heldControls, onReady),
   })
 }
