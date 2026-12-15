@@ -1,0 +1,131 @@
+.admin__back {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  color: #8be4ff;
+}
+
+.admin__players {
+  margin-top: 2rem;
+}
+
+.admin :focus-visible {
+  outline: 2px solid #62d8ff;
+  outline-offset: 3px;
+}
+
+.admin__search,
+.admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.admin__search label,
+.admin__dialog label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.admin__search label {
+  flex: 1 1 16rem;
+}
+
+.admin__search input,
+.admin__dialog input,
+.admin__players button {
+  min-height: 2.75rem;
+  border: 1px solid #596a92;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  background: #10182d;
+  color: inherit;
+  font: inherit;
+}
+
+.admin__players button {
+  cursor: pointer;
+}
+
+.admin__players button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.admin__players .admin__primary {
+  background: #62d8ff;
+  border-color: #62d8ff;
+  color: #0b1020;
+  font-weight: 700;
+}
+
+.admin__players .admin__danger {
+  color: #ffd2d4;
+  border-color: #e0828a;
+}
+
+.admin__list {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.admin__list details {
+  padding: 0.85rem 1rem;
+  border: 1px solid #596a92;
+  border-radius: 0.75rem;
+  background: #10182d;
+  overflow-wrap: anywhere;
+}
+
+.admin__list summary {
+  cursor: pointer;
+}
+
+.admin__list summary > span {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0.25rem 0.75rem 0.25rem 0;
+  max-width: 100%;
+}
+
+.admin__list summary small {
+  display: block;
+}
+
+.admin__list dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.65rem;
+}
+
+.admin__list small,
+.admin__list dt {
+  color: #b7c4df;
+}
+
+.admin__list dd {
+  margin: 0;
+}
+
+.admin__dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid #596a92;
+  border-radius: 0.75rem;
+  background: #10182d;
+  overflow-wrap: anywhere;
+}
+
+.admin__dialog h2 {
+  margin-top: 0;
+}
+
+.admin__dialog .admin__actions {
+  margin-top: 1rem;
+}
+
+.admin__dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}

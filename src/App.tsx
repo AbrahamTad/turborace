@@ -1,8 +1,11 @@
+import { AdminPage } from './admin/AdminPage'
 import { AccountPanel } from './auth/AccountPanel'
 import { GameCanvas } from './game/GameCanvas'
 
 // App shows the page and key guide. GameCanvas takes care of the game.
 export function App() {
+  if (['/admin', '/admin/'].includes(window.location.pathname)) return <AdminPage />
+
   return (
     <main className="page">
       <h1>Turbo<span>Race</span></h1>

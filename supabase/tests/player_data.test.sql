@@ -7,6 +7,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'one@example.test'),
   ('00000000-0000-0000-0000-000000000002', 'two@example.test');
 
+insert into auth.sessions (id, user_id) values
+  ('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000002');
+
 set local role service_role;
 insert into public.race_results (user_id, time_ms) values
   ('00000000-0000-0000-0000-000000000001', 12000),
@@ -29,7 +33,7 @@ select throws_ok('select * from public.race_results', '42501', null, 'Guests can
 reset role;
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","session_id":"00000000-0000-0000-0000-000000000011"}';
 
 select results_eq('select user_id from public.profiles',
   $$ values ('00000000-0000-0000-0000-000000000001'::uuid) $$, 'Only the owner can read a profile');
@@ -58,7 +62,7 @@ select throws_ok('insert into public.race_results (user_id, time_ms) values (aut
 select throws_ok('update public.race_results set time_ms = 1', '42501', null, 'Players cannot edit results');
 select throws_ok('delete from public.race_results', '42501', null, 'Players cannot delete results');
 
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002","session_id":"00000000-0000-0000-0000-000000000022"}';
 select results_eq('select time_ms from public.race_results', 'values (15000)', 'The second player sees their result');
 select results_eq('select display_name from public.profiles', 'values (null::text)', 'The second player kept their profile');
 select results_eq('select sound_enabled from public.player_settings', 'values (true)', 'The second player kept their settings');

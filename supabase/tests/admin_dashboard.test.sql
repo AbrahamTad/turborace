@@ -1,0 +1,150 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select plan(37);
+
+-- Isolate the last-Admin checks from memberships already in the local database.
+-- The rollback at the end restores them.
+delete from private.admin_users;
+
+insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data)
+values
+  ('20000000-0000-0000-0000-000000000001', 'admin@example.test', now(), now(), '{}'),
+  ('20000000-0000-0000-0000-000000000002', 'driver@example.test', now(), now(), '{"role":"admin"}'),
+  ('20000000-0000-0000-0000-000000000003', 'unverified@example.test', null, now(), '{}'),
+  ('20000000-0000-0000-0000-000000000004', 'other-admin@example.test', now(), now(), '{}');
+
+insert into auth.sessions (id, user_id)
+select id, id from auth.users where id in (
+  '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002',
+  '20000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000004'
+);
+insert into auth.sessions (id, user_id, not_after)
+values ('20000000-0000-0000-0000-000000000011',
+  '20000000-0000-0000-0000-000000000001', now() - interval '1 minute');
+insert into private.admin_users values
+  ('20000000-0000-0000-0000-000000000001'),
+  ('20000000-0000-0000-0000-000000000003');
+update public.profiles set display_name = 'Test Driver'
+where user_id = '20000000-0000-0000-0000-000000000002';
+insert into public.race_results (user_id, time_ms)
+values ('20000000-0000-0000-0000-000000000002', 15000);
+
+set local role anon;
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'Guests cannot list accounts');
+select throws_ok($$ select public.admin_manage_player(null, 'delete', null) $$,
+  '42501', null, 'Guests cannot use moderation');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000002","session_id":"20000000-0000-0000-0000-000000000002","user_metadata":{"role":"admin"}}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'Editable metadata grants no Admin access');
+select throws_ok($$ select public.admin_manage_player(auth.uid(), 'restrict', auth.uid()) $$,
+  '42501', null, 'Players cannot use moderation');
+select throws_ok('insert into private.admin_users values (auth.uid())',
+  '42501', null, 'Players cannot promote themselves');
+select throws_ok('select * from private.admin_audit_log',
+  '42501', null, 'Players cannot read audit entries');
+select throws_ok('select encrypted_password from auth.users',
+  '42501', null, 'Players cannot read Auth credentials');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000002"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'The session must belong to the Admin');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000099"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'A stale Admin session is rejected');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000011"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'An expired Admin session is rejected');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000003","session_id":"20000000-0000-0000-0000-000000000003"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'Admin membership requires a verified email');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
+select results_eq($$ select email, display_name, email_verified, restricted, is_admin
+  from public.admin_list_players('TEST DRIVER') $$,
+  $$ values ('driver@example.test'::text, 'Test Driver'::text, true, false, false) $$,
+  'Admin can search for and view a player profile');
+select is((select email_verified from public.admin_list_players('unverified')), false, 'Admin can see verification status');
+select is((select is_admin from public.admin_list_players('admin@example.test')
+  where email = 'admin@example.test'), true, 'Admin can see membership');
+select is_empty($$ select * from public.admin_list_players('%') $$, 'Search treats percent as a literal');
+select throws_ok('select encrypted_password from auth.users',
+  '42501', null, 'Admins cannot read credentials directly');
+select throws_ok($$ select public.admin_manage_player('20000000-0000-0000-0000-000000000002', 'delete', null) $$,
+  '22023', null, 'Delete requires matching confirmation');
+select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid()) $$,
+  'PT409', 'The last active Admin cannot be deleted', 'The last Admin is protected');
+
+select lives_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'restrict', '20000000-0000-0000-0000-000000000002') $$,
+  'Admin can restrict a Player');
+select is((select restricted from public.admin_list_players('driver@example.test')), true, 'Restricted status is visible');
+select lives_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'restrict', '20000000-0000-0000-0000-000000000002') $$,
+  'Repeating a restriction succeeds safely');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000002","session_id":"20000000-0000-0000-0000-000000000002"}';
+select is_empty('select * from public.profiles', 'A restricted Player cannot read their profile');
+select is_empty('select * from public.player_settings', 'A restricted Player cannot read their settings');
+select is_empty('select * from public.race_results', 'A restricted Player cannot read their results');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
+select lives_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'unrestrict', '20000000-0000-0000-0000-000000000002') $$,
+  'Admin can unrestrict a Player');
+select is((select restricted from public.admin_list_players('driver@example.test')), false, 'Restriction is cleared');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000002","session_id":"20000000-0000-0000-0000-000000000002"}';
+select is_empty('select * from public.profiles', 'The old session stays revoked after unrestriction');
+
+reset role;
+select is_empty($$ select id from auth.sessions where user_id = '20000000-0000-0000-0000-000000000002' $$,
+  'Restriction removes Auth sessions');
+insert into private.admin_users values ('20000000-0000-0000-0000-000000000004');
+
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
+select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid()) $$,
+  'PT409', 'Ask another Admin to manage your account', 'Admins cannot delete themselves');
+select throws_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000004', 'restrict', '20000000-0000-0000-0000-000000000004') $$,
+  'PT409', null, 'The dashboard cannot restrict an Admin');
+select lives_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000004', 'delete', '20000000-0000-0000-0000-000000000004') $$,
+  'An Admin can delete another Admin when one will remain');
+select lives_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002') $$,
+  'Admin can delete a Player');
+select is_empty($$ select * from public.admin_list_players('driver@example.test') $$, 'Deleted account leaves the list');
+
+set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000004","session_id":"20000000-0000-0000-0000-000000000004"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'Deleted Admin loses access');
+reset role;
+
+select is_empty($$ select id from auth.users where id = '20000000-0000-0000-0000-000000000002'
+  union all select user_id from public.profiles where user_id = '20000000-0000-0000-0000-000000000002'
+  union all select user_id from public.player_settings where user_id = '20000000-0000-0000-0000-000000000002'
+  union all select user_id from public.race_results where user_id = '20000000-0000-0000-0000-000000000002' $$,
+  'Deletion removes Auth and associated game data');
+select results_eq($$ select action from private.admin_audit_log
+  where actor_user_id = '20000000-0000-0000-0000-000000000001'
+    and target_user_id = '20000000-0000-0000-0000-000000000002' order by id $$,
+  $$ values ('restrict'::text), ('unrestrict'::text), ('delete'::text) $$,
+  'Successful changes are audited once and the log survives deletion');
+select throws_ok($$ delete from auth.users where id = '20000000-0000-0000-0000-000000000001' $$,
+  '23503', null, 'Direct Auth deletion also respects existing Admin membership');
+
+select * from finish();
+rollback;
