@@ -58,12 +58,13 @@ export const START: RaceState = {
   laps: 0,
 }
 
+export const PLAYER_CAR_FILE = 'player-car.png'
+
 export const OPPONENTS = [
-  { name: 'Orange', distance: 0, lane: 0, topSpeed: 43 },
-  { name: 'Silver', distance: -5, lane: 2, topSpeed: 49 },
-  { name: 'Teal', distance: -2, lane: 1, topSpeed: 54 },
+  { name: 'Orange', image: 'opponent-orange.webp', distance: 0, lane: 0, topSpeed: 43 },
+  { name: 'Silver', image: 'opponent-silver.webp', distance: -5, lane: 2, topSpeed: 49 },
+  { name: 'Teal', image: 'opponent-teal.webp', distance: -2, lane: 1, topSpeed: 54 },
 ]
-export const RACER_NAMES = ['You', ...OPPONENTS.map(({ name }) => name)]
 
 export interface RaceStanding {
   racer: number

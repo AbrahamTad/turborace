@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { curvatureAt, type RaceState } from './race'
+import { curvatureAt, OPPONENTS, PLAYER_CAR_FILE, type RaceState } from './race'
 import { HORIZON, projectOpponent, VIEW_WIDTH, type RoadEdge } from './road'
 import type { CarPose } from './crashEffects'
 
@@ -7,13 +7,9 @@ export const PLAYER_CAR = 'player-car'
 const STRAIGHT = 'road-straight'
 const LEFT = 'road-left'
 const RIGHT = 'road-right'
-const OPPONENT_IMAGES = [
-  { key: 'opponent-orange', file: 'opponent-orange.webp' },
-  { key: 'opponent-silver', file: 'opponent-silver.webp' },
-  { key: 'opponent-teal', file: 'opponent-teal.webp' },
-]
+const OPPONENT_IMAGES = OPPONENTS.map(({ name, image }) => ({ key: `opponent-${name.toLowerCase()}`, file: image }))
 const IMAGES: { key: string; file: string; horizon?: number }[] = [
-  { key: PLAYER_CAR, file: 'player-car.png' },
+  { key: PLAYER_CAR, file: PLAYER_CAR_FILE },
   ...OPPONENT_IMAGES,
   // Each scenery crop ends above the road in the original photo.
   { key: STRAIGHT, file: 'road-straight.webp', horizon: 372 },

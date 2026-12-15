@@ -122,7 +122,7 @@ export class RacingScene extends Phaser.Scene {
 
   // Read the held controls every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
-    const { raceVersion, phase, collision, setProgress, setTelemetry, setPhase, setCollision } = useGameStore.getState()
+    const { raceVersion, phase, collision, setProgress, setTelemetry, finishRace, setCollision } = useGameStore.getState()
     if (this.raceVersion !== raceVersion) {
       this.raceVersion = raceVersion
       this.resetGrid()
@@ -172,7 +172,7 @@ export class RacingScene extends Phaser.Scene {
       })
     }
     this.draw()
-    if (finished) setPhase('finished')
+    if (finished) finishRace()
   }
 
   private advanceTraffic(player: RaceState | null, seconds: number) {

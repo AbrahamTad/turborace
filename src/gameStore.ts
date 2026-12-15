@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { create } from 'zustand'
+import { queueRaceResult, type CompletedRace } from './game/raceResultQueue'
 import { createOpponents, rankRacers, START, START_CLOCK, type RaceClock, type RaceStanding, type RaceState } from './game/race'
 
 interface PlayerSettings {
@@ -18,6 +19,8 @@ interface GameStore {
   standings: RaceStanding[]
   telemetry: RaceTelemetry
   raceVersion: number
+  raceEntry: Pick<CompletedRace, 'id' | 'userId'> | null
+  completedRace: CompletedRace | null
   phase: RacePhase
   collision: boolean
   setSession: (session: Session | null) => void
@@ -27,6 +30,7 @@ interface GameStore {
   setTelemetry: (telemetry: RaceTelemetry) => void
   setPhase: (phase: RacePhase) => void
   setCollision: (collision: boolean) => void
+  finishRace: () => void
   restartRace: (phase?: 'menu' | 'running') => void
 }
 
@@ -42,6 +46,8 @@ export const useGameStore = create<GameStore>((set) => ({
   standings: startStandings,
   telemetry: startTelemetry,
   raceVersion: 0,
+  raceEntry: null,
+  completedRace: null,
   phase: 'menu',
   collision: false,
   setSession: (session) => set((state) => {
@@ -52,6 +58,8 @@ export const useGameStore = create<GameStore>((set) => ({
       return {
         session,
         playerSettings: null,
+        raceEntry: null,
+        completedRace: null,
         progress: startProgress,
         standings: startStandings,
         telemetry: startTelemetry,
@@ -81,11 +89,28 @@ export const useGameStore = create<GameStore>((set) => ({
   }),
   setPhase: (phase) => set({ phase }),
   setCollision: (collision) => set({ collision }),
+  finishRace: () => set((state) => {
+    const { phase, progress, standings, raceEntry, telemetry } = state
+    if (phase !== 'running' || progress.laps !== 1 || !standings.some(({ racer, finished }) => racer === 0 && finished)) {
+      return state
+    }
+    const completedRace = raceEntry && {
+      ...raceEntry,
+      timeMs: Math.round(telemetry.raceMs),
+      laps: progress.laps,
+    }
+    if (completedRace) queueRaceResult(completedRace)
+    return { phase: 'finished', completedRace }
+  }),
   restartRace: (phase = 'menu') => set((state) => ({
     progress: startProgress,
     standings: startStandings,
     telemetry: startTelemetry,
     phase,
+    raceEntry: phase === 'running' && state.session && !state.session.user.is_anonymous
+      ? { id: crypto.randomUUID(), userId: state.session.user.id }
+      : null,
+    completedRace: null,
     collision: false,
     raceVersion: state.raceVersion + 1,
   })),

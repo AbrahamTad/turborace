@@ -41,7 +41,19 @@ The game works as a guest. To enable accounts, copy `.env.example` to `.env.loca
 3. In Auth settings, enable email signup and confirmation. Set the Site URL to your game and allow `http://localhost:5173/` for testing.
 4. Restart Vite. To send emails outside your project team, set up a mail provider. [Custom SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp)
 
-Signing up creates a private profile and default settings. Players can only read their own results. Result saving will use a trusted server.
+Signing up creates a private profile and default settings.
+
+## Race results and leaderboard
+
+Sign in before starting a race to save its finishing time. Phaser submits a result only when the player completes a lap by crossing all three checkpoints in order and crossing the finish line. The time is the race clock at the finish crossing, rounded to the nearest millisecond. Paused time is excluded. Guest races appear in the finish standings only.
+
+A Supabase database function verifies an active account session, assigns the result to that account, checks the submission, and processes each race UUID once. A pending result can be retried after a network error or a reload in the same browser tab. Personal best and the five most recent results use owner-only row-level security. Existing Admin and Owner moderation rules still apply.
+
+The public leaderboard shows the top 10 saved runs, including multiple runs from the same account. Runs rank by lowest time in milliseconds, then earliest database timestamp, then result UUID in ascending order for deterministic ties. Only rank, current display name (or “Player”), and finishing time are public. Use a display name you are comfortable showing publicly.
+
+The server enforces account ownership and rejects malformed submissions and times below 14 seconds. The browser simulates the race and measures its time, so a modified client can fabricate a plausible submission. The leaderboard is suitable for casual play.
+
+Apply migrations to an existing local database with `npx supabase@3.5.0 db push --local`. Use a fresh test database for `npx supabase@3.5.0 test db` because the SQL fixtures expect an empty starting dataset.
 
 ## Admin dashboard
 

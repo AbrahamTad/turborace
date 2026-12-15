@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
 import { useGameStore } from '../gameStore'
 import { DrivingControls } from './DrivingControls'
+import { Leaderboard } from './Leaderboard'
 import type { DrivingAction } from './race'
 import { RaceHud } from './RaceHud'
 import { RaceScreen } from './RaceScreen'
+import { useRaceResultSaving } from './useRaceResultSaving'
 
 // React shows the loading message and gives Phaser a place to put its canvas.
-export function GameCanvas() {
+export function GameCanvas({ playerName }: { playerName?: string | null }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [heldControls] = useState(() => new Set<DrivingAction>())
+  const { status: saveStatus, revision, retry } = useRaceResultSaving()
   const phase = useGameStore((state) => state.phase)
   const setPhase = useGameStore((state) => state.setPhase)
 
@@ -121,7 +124,10 @@ export function GameCanvas() {
           <span><kbd>Esc</kbd> Pause</span>
         </p>
       )}
-      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef} />}
+      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry} />}
+      {status === 'ready' && (phase === 'menu' || phase === 'finished') && (
+        <Leaderboard revision={revision} playerName={playerName} />
+      )}
     </section>
   )
 }
