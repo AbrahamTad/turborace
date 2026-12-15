@@ -1,198 +1,304 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { isAccessDenied, listPlayers, managePlayer, playersPerPage,
-  type AccountAction, type PlayerAccount } from './adminApi'
+import { roleLabels } from '../auth/useAccount'
+import {
+  changeRole, isAccessDenied, listActivity, listPlayers, managePlayer, playersPerPage,
+  type AccountAction, type AccountFilter, type ActivityEntry, type PlayerAccount,
+} from './adminApi'
 
 const actionLabels = {
   restrict: 'Restrict account',
   unrestrict: 'Unrestrict account',
   delete: 'Delete account',
+  clear_results: 'Clear race results',
+  change_role: 'Change role',
 }
 
 const actionMessages = {
   restrict: 'Account restricted.',
   unrestrict: 'Account unrestricted.',
   delete: 'Account and game data deleted.',
+  clear_results: 'Race results cleared.',
+  change_role: 'Role updated.',
 }
 
-interface Moderation {
-  player: PlayerAccount
-  action: AccountAction
-}
+const confirmationText = { delete: 'DELETE', clear_results: 'CLEAR RESULTS', change_role: 'CHANGE ROLE' } as const
 
-function ConfirmAction({ player, action, onCancel, onConfirm }: Moderation & {
+type Moderation = { player: PlayerAccount } & (
+  { action: AccountAction } | { action: 'change_role'; nextRole: 'player' | 'admin' }
+)
+
+function ConfirmAction({ selection, onCancel, onConfirm }: {
+  selection: Moderation
   onCancel: () => void
-  onConfirm: (deleteConfirmation: string | null) => void
+  onConfirm: (confirmation: string) => void
 }) {
+  const { player, action } = selection
   const dialog = useRef<HTMLDialogElement>(null)
   const [confirmation, setConfirmation] = useState('')
-  const deleting = action === 'delete'
+  const requiredText = action === 'restrict' || action === 'unrestrict' ? undefined : confirmationText[action]
+  const allowed = !requiredText || confirmation === requiredText
 
   useEffect(() => {
-    dialog.current?.showModal()
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
   }, [])
 
   return (
-    <dialog ref={dialog} className="admin__dialog" aria-labelledby="confirm-title" onCancel={onCancel}>
+    <dialog ref={dialog} className="admin__dialog" aria-labelledby="confirm-title" onCancel={event => {
+      event.preventDefault()
+      onCancel()
+    }}>
       <form onSubmit={event => {
         event.preventDefault()
-        if (!deleting || confirmation === 'DELETE') onConfirm(deleting ? confirmation : null)
+        if (allowed) onConfirm(confirmation)
       }}>
         <h2 id="confirm-title">{actionLabels[action]}?</h2>
         <p><strong>{player.email ?? player.display_name ?? player.user_id}</strong></p>
-        {deleting ? (
-          <>
-            <p>This permanently deletes the account, profile, settings and race results.</p>
-            <label>
-              Type DELETE to confirm
-              <input value={confirmation} onChange={event => setConfirmation(event.target.value)}
-                autoComplete="off" required />
-            </label>
-          </>
-        ) : <p>{action === 'restrict' ? 'This signs the player out and blocks account access.'
-          : 'This lets the player sign in again.'}</p>}
+        {selection.action === 'change_role' && (
+          <p>Change from {roleLabels[player.role]} to {roleLabels[selection.nextRole]}.</p>
+        )}
+        {action === 'delete' && <p>This permanently deletes the account, profile, settings and race results.</p>}
+        {action === 'clear_results' && <p>This permanently deletes the account’s recorded race results.</p>}
+        {action === 'restrict' && <p>This signs the player out and blocks account access.</p>}
+        {action === 'unrestrict' && <p>This lets the player sign in again.</p>}
+        {requiredText && <label>
+          Type {requiredText} to confirm
+          <input value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" required />
+        </label>}
         <div className="admin__actions">
           <button type="button" onClick={onCancel} autoFocus>Cancel</button>
-          <button type="submit" className={deleting ? 'admin__danger' : 'admin__primary'}
-            disabled={deleting && confirmation !== 'DELETE'}>{actionLabels[action]}</button>
+          <button type="submit" className={action === 'delete' ? 'admin__danger' : 'admin__primary'}
+            disabled={!allowed}>{actionLabels[action]}</button>
         </div>
       </form>
     </dialog>
   )
 }
 
-export function PlayerManagement({ client, userId, token }: { client: SupabaseClient; userId: string; token: string }) {
-  const [filter, setFilter] = useState({ search: '', page: 0 })
+function Pagination({ page, hasNext, onPage }: { page: number; hasNext: boolean; onPage: (page: number) => void }) {
+  if (!page && !hasNext) return null
+  return (
+    <div className="admin__actions admin__pages">
+      <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+      <span>Page {page + 1}</span>
+      <button type="button" disabled={!hasNext} onClick={() => onPage(page + 1)}>Next</button>
+    </div>
+  )
+}
+
+function AdminActivity({ client, token, revision, onAccessDenied }: {
+  client: SupabaseClient; token: string; revision: number; onAccessDenied: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [page, setPage] = useState(0)
+  const [entries, setEntries] = useState<ActivityEntry[] | null>(null)
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    if (!open) return
+    const request = new AbortController()
+    void listActivity(client, page, request.signal).then(({ data, error }) => {
+      if (request.signal.aborted) return
+      setError(!!error)
+      setEntries(data)
+      if (error && isAccessDenied(error.code)) onAccessDenied()
+    })
+    return () => request.abort()
+  }, [client, onAccessDenied, open, page, revision, retry, token])
+
+  const activityLabels = { ...actionLabels, promote: 'Promoted', demote: 'Demoted' }
+  return (
+    <details className="admin__panel admin__activity" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>Admin activity</summary>
+      {error ? <p role="alert">Could not load activity. <button type="button" onClick={() => {
+        setError(false)
+        setRetry(value => value + 1)
+      }}>Try again</button></p> : !entries ? <p role="status">Loading activity…</p> : (
+        <>
+          {!entries.length && <p>No activity on this page.</p>}
+          <ul className="admin__activity-list">
+            {entries.slice(0, playersPerPage).map(entry => (
+              <li key={entry.id}>
+                <strong>{activityLabels[entry.action]}</strong>
+                <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time>
+                <span>By {entry.actor_email ?? entry.actor_user_id ?? 'Database operator'}</span>
+                <span>Account {entry.target_email ?? entry.target_user_id}</span>
+                {entry.previous_role && entry.new_role && (
+                  <span>{roleLabels[entry.previous_role]} → {roleLabels[entry.new_role]}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Pagination page={page} hasNext={entries.length > playersPerPage} onPage={next => {
+            setEntries(null)
+            setPage(next)
+          }} />
+        </>
+      )}
+    </details>
+  )
+}
+
+export function PlayerManagement({ client, userId, token, role, onAccessDenied }: {
+  client: SupabaseClient
+  userId: string
+  token: string
+  role: 'admin' | 'owner'
+  onAccessDenied: () => void
+}) {
+  const [filter, setFilter] = useState<AccountFilter>({ search: '', role: 'all', status: 'all', page: 0 })
   const [results, setResults] = useState<PlayerAccount[] | null>(null)
   const [loadError, setLoadError] = useState('')
-  const [access, setAccess] = useState<'checking' | 'allowed' | 'denied'>('checking')
   const [revision, setRevision] = useState(0)
   const [selection, setSelection] = useState<Moderation | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     const request = new AbortController()
-
-    async function load() {
-      const { data, error } = await listPlayers(client, filter.search, filter.page, request.signal)
+    void listPlayers(client, filter, request.signal).then(({ data, error }) => {
       if (request.signal.aborted) return
-      if (!error) setAccess('allowed')
-      else if (isAccessDenied(error.code)) setAccess('denied')
-      setLoadError(error ? 'Could not load players. Try again.' : '')
-      setResults(error ? null : data)
-    }
-
-    void load()
+      const denied = error && isAccessDenied(error.code)
+      if (denied) onAccessDenied()
+      setLoadError(denied ? 'This account does not have Admin access.' : error ? 'Could not load accounts.' : '')
+      setResults(data)
+    })
     return () => request.abort()
-  }, [client, filter, revision, token])
+  }, [client, filter, onAccessDenied, revision, token])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     setResults(null)
-    setFilter({ search: String(fields.get('search')).trim(), page: 0 })
+    setLoadError('')
+    setFilter({ search: String(fields.get('search')).trim(), role: String(fields.get('role')),
+      status: String(fields.get('status')), page: 0 })
   }
 
-  function goToPage(page: number) {
-    setResults(null)
-    setFilter({ ...filter, page })
-  }
-
-  async function applyAction({ player, action }: Moderation, deleteConfirmation: string | null) {
+  async function applyAction(request: Moderation, confirmation: string) {
     setSelection(null)
     setBusy(true)
     setMessage('')
     setActionError('')
     try {
-      const { error } = await managePlayer(client, player.user_id, action, deleteConfirmation)
-      if (error && isAccessDenied(error.code)) {
-        setAccess('denied')
-        setResults(null)
-      } else if (error) {
-        setActionError(['PT404', 'PT409'].includes(error.code) ? error.message : 'Could not update the account.')
+      const { player, action } = request
+      const { error } = request.action === 'change_role'
+        ? await changeRole(client, player, request.nextRole, confirmation)
+        : await managePlayer(client, player.user_id, request.action, confirmation)
+      if (error) {
+        if (isAccessDenied(error.code)) onAccessDenied()
+        setActionError(['PT404', 'PT409', '42501'].includes(error.code) ? error.message : 'Could not update the account.')
       } else {
         setMessage(actionMessages[action])
-        setResults(null)
-        setRevision(previous => previous + 1)
       }
+      setResults(null)
+      requestAnimationFrame(() => heading.current?.focus())
+      setRevision(value => value + 1)
     } catch {
-      setActionError('Could not update the account. Reload the player list before trying again.')
+      setActionError('Could not update the account. Reload the list before trying again.')
     } finally {
       setBusy(false)
     }
   }
 
-  if (access === 'denied') return <p role="status">This account does not have Admin access.</p>
-  if (loadError && !results) return (
-    <p role="alert">{loadError} <button type="button" onClick={() => {
-      setLoadError('')
-      setRevision(previous => previous + 1)
-    }}>Try again</button></p>
-  )
-  if (access === 'checking') {
-    return <p role="status">Checking Admin access…</p>
-  }
-
   return (
     <section className="admin__players" aria-labelledby="players-title">
-      <h2 id="players-title">Players</h2>
-      <form className="admin__search" onSubmit={search}>
-        <label>
-          Search players
+      <h2 id="players-title" ref={heading} tabIndex={-1}>{role === 'owner' ? 'Role Management' : 'Players'}</h2>
+      <form className="admin__search admin__panel" onSubmit={search}>
+        <label className="admin__search-term">
+          Search accounts
           <input name="search" type="search" placeholder="Email, display name or user ID" maxLength={200} />
+        </label>
+        <label>Role
+          <select name="role" defaultValue="all">
+            <option value="all">All roles</option>
+            <option value="player">Player</option>
+            <option value="admin">Admin</option>
+            <option value="owner">Owner</option>
+          </select>
+        </label>
+        <label>Status
+          <select name="status" defaultValue="all">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="restricted">Restricted</option>
+          </select>
         </label>
         <button type="submit" className="admin__primary" disabled={busy}>Search</button>
       </form>
-      {message && <p role="status">{message}</p>}
-      {actionError && <p role="alert">{actionError}</p>}
-      {!results && <p role="status">Loading players…</p>}
-      {results?.length === 0 && <p>No players found.</p>}
-      {Boolean(results?.length) && (
-        <ul className="admin__list">
-          {results?.slice(0, playersPerPage).map(player => {
-            const status = player.restricted ? 'Restricted' : player.email_verified ? 'Active' : 'Email unverified'
+      {message && <p className="admin__message" role="status">{message}</p>}
+      {actionError && <p className="admin__message admin__message--error" role="alert">{actionError}</p>}
+      {loadError ? (
+        <p role="alert">{loadError} <button type="button" onClick={() => {
+          setLoadError('')
+          setRevision(previous => previous + 1)
+        }}>Try again</button></p>
+      ) : !results && <p role="status">Loading accounts…</p>}
+      {results?.length === 0 && <p>No accounts found on this page.</p>}
+      <ul className="admin__list">
+        {results?.slice(0, playersPerPage).map(player => {
+          const canManage = player.user_id !== userId && player.role !== 'owner'
+            && (role === 'owner' || player.role === 'player')
+          const canChangeRole = canManage && role === 'owner'
+            && (player.role === 'admin' || (player.email_verified && !player.restricted))
+          const statusAction = player.restricted ? 'unrestrict' : 'restrict'
 
-            return (
-              <li key={player.user_id}>
-                <details>
-                  <summary>
-                    <span><strong>{player.display_name ?? player.email ?? player.user_id}</strong>
-                      {player.display_name && player.email && <small>{player.email}</small>}</span>
-                    <span>{player.is_admin ? 'Admin' : 'Player'} · {status}</span>
-                  </summary>
-                  <dl>
-                    <div><dt>Display name</dt><dd>{player.display_name ?? 'Unset'}</dd></div>
-                    <div><dt>Email verified</dt><dd>{player.email_verified ? 'Yes' : 'No'}</dd></div>
-                    <div><dt>Joined</dt><dd>{player.created_at
-                      ? new Date(player.created_at).toLocaleDateString() : 'Unknown'}</dd></div>
-                    <div><dt>User ID</dt><dd>{player.user_id}</dd></div>
-                  </dl>
-                  {player.user_id !== userId && <div className="admin__actions">
-                    {!player.is_admin && <button type="button" disabled={busy} onClick={() =>
-                      setSelection({ player, action: player.restricted ? 'unrestrict' : 'restrict' })}>
-                      {actionLabels[player.restricted ? 'unrestrict' : 'restrict']}
-                    </button>}
-                    <button type="button" className="admin__danger" disabled={busy}
-                      onClick={() => setSelection({ player, action: 'delete' })}>{actionLabels.delete}</button>
-                  </div>}
-                </details>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {results && (filter.page > 0 || results.length > playersPerPage) && (
-        <div className="admin__actions">
-          <button type="button" disabled={busy || filter.page === 0}
-            onClick={() => goToPage(filter.page - 1)}>Previous</button>
-          <span>Page {filter.page + 1}</span>
-          <button type="button" disabled={busy || results.length <= playersPerPage}
-            onClick={() => goToPage(filter.page + 1)}>Next</button>
-        </div>
-      )}
-      {selection && <ConfirmAction {...selection} onCancel={() => setSelection(null)}
+          return (
+            <li key={player.user_id}>
+              <details>
+                <summary>
+                  <span className="admin__identity"><strong>{player.display_name ?? player.email ?? player.user_id}</strong>
+                    {player.display_name && player.email && <small>{player.email}</small>}</span>
+                  <span className={`admin__role admin__role--${player.role}`}>{roleLabels[player.role]}</span>
+                  <span className={`admin__status${player.restricted ? ' admin__status--restricted' : ''}`}>
+                    {player.restricted ? 'Restricted' : 'Active'}</span>
+                  <span className="admin__joined">{player.created_at ? <>Joined <time dateTime={player.created_at}>
+                    {new Date(player.created_at).toLocaleDateString()}</time></> : 'Date unknown'}</span>
+                </summary>
+                <dl>
+                  <div><dt>Display name</dt><dd>{player.display_name ?? 'Unset'}</dd></div>
+                  <div><dt>Email verified</dt><dd>{player.email_verified ? 'Yes' : 'No'}</dd></div>
+                  <div><dt>User ID</dt><dd>{player.user_id}</dd></div>
+                </dl>
+                {canManage && <div className="admin__actions">
+                  {canChangeRole && <label className="admin__role-select">
+                    Change role
+                    <select value={player.role} disabled={busy} onChange={event => {
+                      const nextRole = event.target.value
+                      if (nextRole === 'admin' || nextRole === 'player') {
+                        setSelection({ player, action: 'change_role', nextRole })
+                      }
+                    }}>
+                      <option value="player">Player</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </label>}
+                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: statusAction })}>
+                    {actionLabels[statusAction]}
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: 'clear_results' })}>
+                    {actionLabels.clear_results}
+                  </button>
+                  <button type="button" className="admin__danger" disabled={busy}
+                    onClick={() => setSelection({ player, action: 'delete' })}>{actionLabels.delete}</button>
+                </div>}
+              </details>
+            </li>
+          )
+        })}
+      </ul>
+      {results && <Pagination page={filter.page} hasNext={results.length > playersPerPage} onPage={page => {
+        setResults(null)
+        setFilter({ ...filter, page })
+      }} />}
+      {role === 'owner' && <AdminActivity client={client} token={token} revision={revision}
+        onAccessDenied={onAccessDenied} />}
+      {selection && <ConfirmAction selection={selection} onCancel={() => setSelection(null)}
         onConfirm={confirmation => void applyAction(selection, confirmation)} />}
     </section>
   )

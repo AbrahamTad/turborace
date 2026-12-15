@@ -1,85 +1,54 @@
-# TurboRace Admin dashboard
+# TurboRace account administration
 
-Open `/admin` to sign in with your existing TurboRace account. On a static host, configure the site to serve `index.html` for direct visits to `/admin`. Vite already does this locally.
+Open the account menu in the top-right corner to log in, create an account, edit your display name, or save your settings. Signed-in Admins and the Owner can open **Admin Dashboard** from the menu. The direct route is `/admin`. Configure a static host to serve `index.html` for direct visits to that route. Vite does this locally.
 
 ## Permissions
 
-| Action | Guest | Player | Admin |
+| Action | Player | Admin | Owner |
 | --- | --- | --- | --- |
-| Race locally | Yes | Yes | Yes |
-| Read own profile, settings and results with an active session | | Yes | Yes |
-| Edit own display name and settings | | Yes | Yes |
-| Find registered accounts and view profiles and account status | | | Yes |
-| Restrict or unrestrict Player accounts | | | Yes |
-| Permanently delete accounts and associated game data | | | Yes, with confirmation and Admin safeguards |
-| Grant Admin membership | | | Supabase project operator via SQL Editor |
+| Race and access own profile and settings | Yes | Yes | Yes |
+| Search and filter registered accounts | | Yes | Yes |
+| Restrict, unrestrict, clear results or delete Player accounts | | Yes | Yes |
+| Moderate or delete Admin accounts | | | Yes |
+| Promote verified, unrestricted Players or demote Admins | | | Yes |
+| Review role changes and moderation history | | | Yes |
 
-Supabase Auth stores registered users. The private `admin_users` table grants Admin membership. A registered account without membership is a Player. The dashboard signs in through Supabase Auth and uses the existing publishable key.
+Existing Admins retain their roles after the migration. Supabase checks the current database role and live Auth session on every privileged request. Demotion removes Admin permissions from existing sessions immediately and leaves the account signed in as a Player. Restriction revokes Auth sessions. Unrestricting permits a fresh sign-in.
 
-Supabase’s Data API validates the access token. The PostgreSQL functions behind `admin_list_players` and `admin_manage_player` check the live session and verified Admin membership on each call. The functions return only the account fields needed for moderation. The original owner-only RLS policies still apply to normal access to game data, including for Admins. [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Supabase Auth sessions](https://supabase.com/docs/guides/auth/sessions)
+The dashboard requires explicit confirmation for role changes, result removal, and deletion. Deletion permanently removes the Auth user and associated game data. Audit records keep actor and target UUIDs, including after account deletion. Owner membership and the Owner’s Auth account are protected. [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Supabase Auth sessions](https://supabase.com/docs/guides/auth/sessions)
 
-## Apply the Admin migration to an existing local database
+## Apply the role migration locally
 
-From the checkout that contains the Admin migration, with your local Supabase stack already running, inspect the migration history and preview the changes.
+In a checkout containing `20261215120000_add_account_roles.sql`, with the intended local Supabase stack running, check the migration history and preview pending migrations.
 
 ```sh
 npx supabase@3.5.0 migration list --local
 npx supabase@3.5.0 db push --local --dry-run
 ```
 
-If the preview lists only `20261215000000_add_admin_dashboard.sql`, apply it and check the migration history again.
+Check the database target and pending migrations, then apply them.
 
 ```sh
 npx supabase@3.5.0 db push --local
-npx supabase@3.5.0 migration list --local
 ```
 
-The migration keeps the existing Auth users and game records. Admin membership starts empty.
+## Activate your verified account as Owner
 
-## Promote your verified account
-
-1. Apply the Admin migration to the intended Supabase project. For local testing, start a disposable local Supabase instance.
-2. Sign up through TurboRace and verify your email.
-3. In the intended project's Supabase Dashboard, open **Authentication → Users**. Find your account, verify the email and copy the user's UUID.
-4. Open **SQL Editor** in the same project. Replace `PASTE_VERIFIED_USER_UUID_HERE` with that UUID and run the statement. A returned UUID confirms the promotion. An empty result means the account did not qualify or already has Admin membership.
+1. Confirm the role migration has been applied to the intended Supabase database. In **Authentication → Users**, locate your verified TurboRace account and copy its UUID and email address.
+2. Connect as the trusted database operator. For the standard local TurboRace stack, use `docker exec -it supabase_db_turborace psql -U postgres -d postgres`. For a hosted project, use SQL Editor in that same project.
+3. Replace both placeholders and run the following SQL.
 
    ```sql
-   with promoted as (
-     insert into private.admin_users (user_id)
-     select id
-     from auth.users
-     where id = 'PASTE_VERIFIED_USER_UUID_HERE'::uuid
-       and email_confirmed_at is not null
-       and is_anonymous is not true
-       and deleted_at is null
-       and (banned_until is null or banned_until <= now())
-     on conflict (user_id) do nothing
-     returning user_id
-   )
-   insert into private.admin_audit_log (target_user_id, action)
-   select user_id, 'promote' from promoted
-   returning target_user_id;
+   select private.bootstrap_owner(
+     'PASTE_VERIFIED_USER_UUID_HERE'::uuid,
+     'PASTE_VERIFIED_EMAIL_HERE'
+   );
    ```
 
-5. Visit `/admin` and sign in. If you already had the page open, reload it to check your new permissions.
+   The function checks that the UUID and email identify the same active, verified account and that the database has no Owner. It returns the promoted UUID and records the change in the audit log. A rejected call leaves memberships unchanged.
 
-## Account moderation
+4. Reopen the account menu or reload TurboRace. Open **Admin Dashboard** and check for the **Owner** label, **Role Management**, and **Admin activity**.
 
-Search by email, display name or user ID. Open a row to see the account details and available actions.
+## Verification
 
-- **Restrict account** blocks account sign-in and revokes existing sessions. TurboRace is still playable locally as a guest. Unrestricting allows a fresh sign-in.
-- **Delete account** requires typing `DELETE`, which the database verifies before deleting anything. It permanently removes the Auth user, profile, settings and race results. An Admin cannot delete their own account, and the database prevents deleting the last active Admin.
-- Successful promotions, restrictions, unrestrictions and deletions are recorded in `private.admin_audit_log`. A project operator can review the entries in SQL Editor. Promotion via SQL Editor has a null actor ID. Dashboard mutations record the acting Admin's UUID. The log retains actor and target IDs after account deletion.
-
-```sql
-select created_at, actor_user_id, target_user_id, action
-from private.admin_audit_log
-order by id desc
-limit 100;
-```
-
-## Verification and extensions
-
-Run `npm run typecheck`, `npm run build` and `npx supabase@3.5.0 test db` with a local Supabase instance. The database tests run in transactions and roll back their fixtures. For browser verification, use a disposable local project, promote a verified test account and create a second test player to restrict, unrestrict and delete. Use the racing page to check player sign-in, the HUD and keyboard input.
-
-The route shell is in `src/admin/AdminPage.tsx` and player moderation is its own module. Future game settings and leaderboard screens can live alongside it and use their own server-side functions with the same Admin check.
+Run `npm run build` for TypeScript and the production bundle. Run `npx supabase@3.5.0 test db` against a disposable local Supabase project with the migrations applied and an empty Owner slot. The database tests roll back their fixtures. Browser tests should use a disposable project and verified test accounts for each role.
