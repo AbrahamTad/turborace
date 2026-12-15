@@ -8,8 +8,13 @@
   "db": { "major_version": 17, "seed": { "enabled": false } },
   "auth": {
     "enabled": true,
-    "site_url": "http://localhost:5173/",
-    "additional_redirect_urls": ["http://127.0.0.1:5173/"],
+    "site_url": "http://127.0.0.1:5173/",
+    "additional_redirect_urls": [
+      "http://localhost:5173/",
+      "http://127.0.0.1:5173/",
+      "http://localhost:5190/",
+      "http://127.0.0.1:5190/"
+    ],
     "minimum_password_length": 8,
     "email": { "enabled": true, "enable_confirmations": true }
   },
