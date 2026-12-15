@@ -1,18 +1,22 @@
 import type { Ref } from 'react'
 import { useGameStore, type RacePhase } from '../gameStore'
-import { RACER_NAMES } from './race'
+import { OPPONENTS } from './race'
 import { formatTime, PLACES } from './RaceHud'
 
 interface RaceScreenProps {
   phase: Exclude<RacePhase, 'running'>
   actionRef: Ref<HTMLButtonElement>
+  playerName?: string | null
+  saveStatus?: 'saving' | 'saved' | 'failed'
+  onRetry: () => void
 }
 
-export function RaceScreen({ phase, actionRef }: RaceScreenProps) {
+export function RaceScreen({ phase, actionRef, playerName, saveStatus, onRetry }: RaceScreenProps) {
   const raceMs = useGameStore((state) => state.telemetry.raceMs)
   const standings = useGameStore((state) => state.standings)
   const restartRace = useGameStore((state) => state.restartRace)
   const setPhase = useGameStore((state) => state.setPhase)
+  const session = useGameStore(state => state.session)
   const position = standings.findIndex(({ racer }) => racer === 0)
   const title = { menu: 'Race the pass', paused: 'Race paused', finished: 'Race results' }[phase]
 
@@ -20,7 +24,7 @@ export function RaceScreen({ phase, actionRef }: RaceScreenProps) {
     <section className={`race-screen race-screen--${phase}`} aria-labelledby="race-screen-title">
       <header className="race-screen__intro">
         <h2 id="race-screen-title">{title}</h2>
-        {phase === 'menu' && <p>1 lap · {RACER_NAMES.length} drivers</p>}
+        {phase === 'menu' && <p>1 lap · {OPPONENTS.length + 1} drivers</p>}
         {phase === 'paused' && <p>Lap 1 · Race time {formatTime(raceMs)}</p>}
         {phase === 'finished' && (
           <p>Finished {PLACES[position]} of {standings.length} · Race time {formatTime(raceMs)}</p>
@@ -34,7 +38,7 @@ export function RaceScreen({ phase, actionRef }: RaceScreenProps) {
           <ol aria-live="polite">
             {standings.map(({ racer, finished }) => (
               <li key={racer} className={racer === 0 ? 'race-screen__you' : undefined}>
-                <span>{RACER_NAMES[racer]}</span>
+                <span>{racer === 0 ? playerName?.trim() || (session && !session.user.is_anonymous ? 'Player' : 'Guest') : OPPONENTS[racer - 1].name}</span>
                 <span>{finished ? 'Finished' : 'Racing'}</span>
               </li>
             ))}
@@ -42,6 +46,15 @@ export function RaceScreen({ phase, actionRef }: RaceScreenProps) {
         </section>
       )}
       <div className="race-screen__actions">
+        {phase !== 'paused' && (phase === 'finished' || saveStatus) && (
+          <div className="race-screen__save">
+            <p role="status">{saveStatus ? {
+              saving: 'Saving race results…', saved: 'Race results saved.',
+              failed: 'Some race results could not be saved.',
+            }[saveStatus] : 'Guest race · No result saved.'}</p>
+            {saveStatus === 'failed' && <button className="race-button" type="button" onClick={onRetry}>Retry saving</button>}
+          </div>
+        )}
         <button ref={actionRef} className="race-button race-button--primary" type="button"
           onClick={() => phase === 'paused' ? setPhase('running') : restartRace('running')}>
           {{ menu: 'Start race', paused: 'Resume', finished: 'Play again' }[phase]}

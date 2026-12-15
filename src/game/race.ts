@@ -63,7 +63,6 @@ export const OPPONENTS = [
   { name: 'Silver', distance: -5, lane: 2, topSpeed: 49 },
   { name: 'Teal', distance: -2, lane: 1, topSpeed: 54 },
 ]
-export const RACER_NAMES = ['You', ...OPPONENTS.map(({ name }) => name)]
 
 export interface RaceStanding {
   racer: number

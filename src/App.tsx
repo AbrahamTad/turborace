@@ -26,7 +26,7 @@ export function App() {
           onOpen={openAccount} onRefresh={account.refreshAccess} />
       </header>
       <main>
-        {admin ? <AdminPage account={account} onLogin={() => openAccount('login')} /> : <GameCanvas />}
+        {admin ? <AdminPage account={account} onLogin={() => openAccount('login')} /> : <GameCanvas playerName={account.name} />}
       </main>
       {view && <AccountDialog view={view} session={account.session} name={account.name} onName={account.setName}
         onView={setView} onClose={() => {
