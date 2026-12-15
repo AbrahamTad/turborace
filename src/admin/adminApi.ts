@@ -20,11 +20,13 @@ export async function listPlayers(client: SupabaseClient, search: string, page: 
   return { data: data as PlayerAccount[] | null, error }
 }
 
-export function managePlayer(client: SupabaseClient, playerId: string, action: AccountAction) {
+export function managePlayer(client: SupabaseClient, playerId: string, action: AccountAction,
+  deleteConfirmation: string | null) {
   return client.rpc('admin_manage_player', {
     target_user_id: playerId,
     requested_action: action,
     confirmed_user_id: playerId,
+    delete_confirmation: deleteConfirmation,
   })
 }
 

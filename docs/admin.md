@@ -18,6 +18,24 @@ Supabase Auth stores registered users. The private `admin_users` table grants Ad
 
 Supabase’s Data API validates the access token. The PostgreSQL functions behind `admin_list_players` and `admin_manage_player` check the live session and verified Admin membership on each call. The functions return only the account fields needed for moderation. The original owner-only RLS policies still apply to normal access to game data, including for Admins. [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Supabase Auth sessions](https://supabase.com/docs/guides/auth/sessions)
 
+## Apply the Admin migration to an existing local database
+
+From the checkout that contains the Admin migration, with your local Supabase stack already running, inspect the migration history and preview the changes.
+
+```sh
+npx supabase@3.5.0 migration list --local
+npx supabase@3.5.0 db push --local --dry-run
+```
+
+If the preview lists only `20261215000000_add_admin_dashboard.sql`, apply it and check the migration history again.
+
+```sh
+npx supabase@3.5.0 db push --local
+npx supabase@3.5.0 migration list --local
+```
+
+The migration keeps the existing Auth users and game records. Admin membership starts empty.
+
 ## Promote your verified account
 
 1. Apply the Admin migration to the intended Supabase project. For local testing, start a disposable local Supabase instance.
@@ -50,7 +68,7 @@ Supabase’s Data API validates the access token. The PostgreSQL functions behin
 Search by email, display name or user ID. Open a row to see the account details and available actions.
 
 - **Restrict account** blocks account sign-in and revokes existing sessions. TurboRace is still playable locally as a guest. Unrestricting allows a fresh sign-in.
-- **Delete account** requires typing `DELETE`. It permanently removes the Auth user, profile, settings and race results. An Admin cannot delete their own account, and the database prevents deleting the last active Admin.
+- **Delete account** requires typing `DELETE`, which the database verifies before deleting anything. It permanently removes the Auth user, profile, settings and race results. An Admin cannot delete their own account, and the database prevents deleting the last active Admin.
 - Successful promotions, restrictions, unrestrictions and deletions are recorded in `private.admin_audit_log`. A project operator can review the entries in SQL Editor. Promotion via SQL Editor has a null actor ID. Dashboard mutations record the acting Admin's UUID. The log retains actor and target IDs after account deletion.
 
 ```sql

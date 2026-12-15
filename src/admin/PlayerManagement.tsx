@@ -22,7 +22,7 @@ interface Moderation {
 
 function ConfirmAction({ player, action, onCancel, onConfirm }: Moderation & {
   onCancel: () => void
-  onConfirm: () => void
+  onConfirm: (deleteConfirmation: string | null) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [confirmation, setConfirmation] = useState('')
@@ -36,7 +36,7 @@ function ConfirmAction({ player, action, onCancel, onConfirm }: Moderation & {
     <dialog ref={dialog} className="admin__dialog" aria-labelledby="confirm-title" onCancel={onCancel}>
       <form onSubmit={event => {
         event.preventDefault()
-        if (!deleting || confirmation === 'DELETE') onConfirm()
+        if (!deleting || confirmation === 'DELETE') onConfirm(deleting ? confirmation : null)
       }}>
         <h2 id="confirm-title">{actionLabels[action]}?</h2>
         <p><strong>{player.email ?? player.display_name ?? player.user_id}</strong></p>
@@ -100,13 +100,13 @@ export function PlayerManagement({ client, userId, token }: { client: SupabaseCl
     setFilter({ ...filter, page })
   }
 
-  async function applyAction({ player, action }: Moderation) {
+  async function applyAction({ player, action }: Moderation, deleteConfirmation: string | null) {
     setSelection(null)
     setBusy(true)
     setMessage('')
     setActionError('')
     try {
-      const { error } = await managePlayer(client, player.user_id, action)
+      const { error } = await managePlayer(client, player.user_id, action, deleteConfirmation)
       if (error && isAccessDenied(error.code)) {
         setAccess('denied')
         setResults(null)
@@ -193,7 +193,7 @@ export function PlayerManagement({ client, userId, token }: { client: SupabaseCl
         </div>
       )}
       {selection && <ConfirmAction {...selection} onCancel={() => setSelection(null)}
-        onConfirm={() => void applyAction(selection)} />}
+        onConfirm={confirmation => void applyAction(selection, confirmation)} />}
     </section>
   )
 }

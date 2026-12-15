@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(37);
+select plan(40);
 
 -- Isolate the last-Admin checks from memberships already in the local database.
 -- The rollback at the end restores them.
@@ -12,19 +12,23 @@ values
   ('20000000-0000-0000-0000-000000000001', 'admin@example.test', now(), now(), '{}'),
   ('20000000-0000-0000-0000-000000000002', 'driver@example.test', now(), now(), '{"role":"admin"}'),
   ('20000000-0000-0000-0000-000000000003', 'unverified@example.test', null, now(), '{}'),
-  ('20000000-0000-0000-0000-000000000004', 'other-admin@example.test', now(), now(), '{}');
+  ('20000000-0000-0000-0000-000000000004', 'other-admin@example.test', now(), now(), '{}'),
+  ('20000000-0000-0000-0000-000000000005', 'anonymous@example.test', now(), now(), '{}');
+update auth.users set is_anonymous = true where id = '20000000-0000-0000-0000-000000000005';
 
 insert into auth.sessions (id, user_id)
 select id, id from auth.users where id in (
   '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002',
-  '20000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000004'
+  '20000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000004',
+  '20000000-0000-0000-0000-000000000005'
 );
 insert into auth.sessions (id, user_id, not_after)
 values ('20000000-0000-0000-0000-000000000011',
   '20000000-0000-0000-0000-000000000001', now() - interval '1 minute');
 insert into private.admin_users values
   ('20000000-0000-0000-0000-000000000001'),
-  ('20000000-0000-0000-0000-000000000003');
+  ('20000000-0000-0000-0000-000000000003'),
+  ('20000000-0000-0000-0000-000000000005');
 update public.profiles set display_name = 'Test Driver'
 where user_id = '20000000-0000-0000-0000-000000000002';
 insert into public.race_results (user_id, time_ms)
@@ -32,7 +36,7 @@ values ('20000000-0000-0000-0000-000000000002', 15000);
 
 set local role anon;
 select throws_ok('select * from public.admin_list_players()', '42501', null, 'Guests cannot list accounts');
-select throws_ok($$ select public.admin_manage_player(null, 'delete', null) $$,
+select throws_ok($$ select public.admin_manage_player(null, 'delete', null, 'DELETE') $$,
   '42501', null, 'Guests cannot use moderation');
 reset role;
 
@@ -66,6 +70,10 @@ set local request.jwt.claims =
 select throws_ok('select * from public.admin_list_players()', '42501', null, 'Admin membership requires a verified email');
 
 set local request.jwt.claims =
+  '{"sub":"20000000-0000-0000-0000-000000000005","session_id":"20000000-0000-0000-0000-000000000005"}';
+select throws_ok('select * from public.admin_list_players()', '42501', null, 'Anonymous Auth users cannot use Admin membership');
+
+set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
 select results_eq($$ select email, display_name, email_verified, restricted, is_admin
   from public.admin_list_players('TEST DRIVER') $$,
@@ -77,9 +85,15 @@ select is((select is_admin from public.admin_list_players('admin@example.test')
 select is_empty($$ select * from public.admin_list_players('%') $$, 'Search treats percent as a literal');
 select throws_ok('select encrypted_password from auth.users',
   '42501', null, 'Admins cannot read credentials directly');
-select throws_ok($$ select public.admin_manage_player('20000000-0000-0000-0000-000000000002', 'delete', null) $$,
-  '22023', null, 'Delete requires matching confirmation');
-select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid()) $$,
+select throws_ok($$ select public.admin_manage_player('20000000-0000-0000-0000-000000000002', 'delete', null, 'DELETE') $$,
+  '22023', 'Confirm the target account', 'Delete requires matching target confirmation');
+select throws_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002') $$,
+  '22023', 'Type DELETE to confirm account deletion', 'Delete requires text confirmation even when the target matches');
+select throws_ok($$ select public.admin_manage_player(
+  '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002', 'delete') $$,
+  '22023', 'Type DELETE to confirm account deletion', 'Delete requires the exact confirmation text');
+select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid(), 'DELETE') $$,
   'PT409', 'The last active Admin cannot be deleted', 'The last Admin is protected');
 
 select lives_ok($$ select public.admin_manage_player(
@@ -115,16 +129,16 @@ insert into private.admin_users values ('20000000-0000-0000-0000-000000000004');
 set local role authenticated;
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
-select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid()) $$,
+select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid(), 'DELETE') $$,
   'PT409', 'Ask another Admin to manage your account', 'Admins cannot delete themselves');
 select throws_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000004', 'restrict', '20000000-0000-0000-0000-000000000004') $$,
   'PT409', null, 'The dashboard cannot restrict an Admin');
 select lives_ok($$ select public.admin_manage_player(
-  '20000000-0000-0000-0000-000000000004', 'delete', '20000000-0000-0000-0000-000000000004') $$,
+  '20000000-0000-0000-0000-000000000004', 'delete', '20000000-0000-0000-0000-000000000004', 'DELETE') $$,
   'An Admin can delete another Admin when one will remain');
 select lives_ok($$ select public.admin_manage_player(
-  '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002') $$,
+  '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002', 'DELETE') $$,
   'Admin can delete a Player');
 select is_empty($$ select * from public.admin_list_players('driver@example.test') $$, 'Deleted account leaves the list');
 

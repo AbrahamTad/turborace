@@ -60,7 +60,7 @@ begin
   if not private.has_active_session() or not exists (
     select 1 from private.admin_users a
     join auth.users u on u.id = a.user_id
-    where a.user_id = auth.uid() and u.email_confirmed_at is not null
+    where a.user_id = auth.uid() and u.email_confirmed_at is not null and u.is_anonymous is not true
   ) then
     raise insufficient_privilege using message = 'Administrator access required';
   end if;
@@ -109,7 +109,7 @@ end;
 $$;
 
 create function public.admin_manage_player(
-  target_user_id uuid, requested_action text, confirmed_user_id uuid
+  target_user_id uuid, requested_action text, confirmed_user_id uuid, delete_confirmation text default null
 )
 returns void
 language plpgsql
@@ -127,6 +127,10 @@ begin
   end if;
   if requested_action is null or requested_action not in ('restrict', 'unrestrict', 'delete') then
     raise invalid_parameter_value using message = 'Invalid account action';
+  end if;
+
+  if requested_action = 'delete' and delete_confirmation is distinct from 'DELETE' then
+    raise invalid_parameter_value using message = 'Type DELETE to confirm account deletion';
   end if;
 
   -- Serialize moderation and membership changes. Recheck access after waiting.
@@ -147,7 +151,8 @@ begin
   if requested_action = 'delete' and target_is_admin and (
     select count(*) from private.admin_users a
     join auth.users u on u.id = a.user_id
-    where u.email_confirmed_at is not null and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
+    where u.email_confirmed_at is not null and u.deleted_at is null and u.is_anonymous is not true
+      and (u.banned_until is null or u.banned_until <= now())
       and u.id <> target_user_id
   ) = 0 then
     raise sqlstate 'PT409' using message = 'The last active Admin cannot be deleted';
@@ -187,6 +192,6 @@ end;
 $$;
 
 revoke execute on function public.admin_list_players(text, integer),
-  public.admin_manage_player(uuid, text, uuid) from public, anon, authenticated;
+  public.admin_manage_player(uuid, text, uuid, text) from public, anon, authenticated;
 grant execute on function public.admin_list_players(text, integer),
-  public.admin_manage_player(uuid, text, uuid) to authenticated;
+  public.admin_manage_player(uuid, text, uuid, text) to authenticated;
