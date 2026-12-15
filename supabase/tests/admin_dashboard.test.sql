@@ -3,10 +3,6 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(40);
 
--- Isolate the last-Admin checks from memberships already in the local database.
--- The rollback at the end restores them.
-delete from private.admin_users;
-
 insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data)
 values
   ('20000000-0000-0000-0000-000000000001', 'admin@example.test', now(), now(), '{}'),
@@ -94,7 +90,7 @@ select throws_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002', 'delete') $$,
   '22023', 'Type DELETE to confirm account deletion', 'Delete requires the exact confirmation text');
 select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid(), 'DELETE') $$,
-  'PT409', 'The last active Admin cannot be deleted', 'The last Admin is protected');
+  '42501', null, 'An Admin cannot delete their own account');
 
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'restrict', '20000000-0000-0000-0000-000000000002') $$,
@@ -130,13 +126,13 @@ set local role authenticated;
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
 select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth.uid(), 'DELETE') $$,
-  'PT409', 'Ask another Admin to manage your account', 'Admins cannot delete themselves');
+  '42501', null, 'Admins cannot delete themselves');
 select throws_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000004', 'restrict', '20000000-0000-0000-0000-000000000004') $$,
-  'PT409', null, 'The dashboard cannot restrict an Admin');
-select lives_ok($$ select public.admin_manage_player(
+  '42501', null, 'An Admin cannot restrict another Admin');
+select throws_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000004', 'delete', '20000000-0000-0000-0000-000000000004', 'DELETE') $$,
-  'An Admin can delete another Admin when one will remain');
+  '42501', null, 'An Admin cannot delete another Admin');
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002', 'DELETE') $$,
   'Admin can delete a Player');
@@ -144,7 +140,7 @@ select is_empty($$ select * from public.admin_list_players('driver@example.test'
 
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000004","session_id":"20000000-0000-0000-0000-000000000004"}';
-select throws_ok('select * from public.admin_list_players()', '42501', null, 'Deleted Admin loses access');
+select lives_ok('select * from public.admin_list_players()', 'Protected Admin keeps access');
 reset role;
 
 select is_empty($$ select id from auth.users where id = '20000000-0000-0000-0000-000000000002'

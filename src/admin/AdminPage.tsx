@@ -1,19 +1,40 @@
-import { AccountPanel } from '../auth/AccountPanel'
+import type { useAccount } from '../auth/useAccount'
+import { roleLabels } from '../auth/useAccount'
 import { supabase } from '../auth/supabase'
-import { useGameStore } from '../gameStore'
 import { PlayerManagement } from './PlayerManagement'
 import './admin.css'
 
-export function AdminPage() {
-  const session = useGameStore(state => state.session)
+export function AdminPage({ account, onLogin }: { account: ReturnType<typeof useAccount>; onLogin: () => void }) {
+  const { session, role, accessError, refreshAccess } = account
 
   return (
-    <main className="page admin">
-      <a className="admin__back" href="/">← Back to TurboRace</a>
-      <h1>Admin <span>dashboard</span></h1>
-      <AccountPanel adminLogin />
-      {supabase && session && <PlayerManagement client={supabase} key={session.user.id}
-        userId={session.user.id} token={session.access_token} />}
-    </main>
+    <section className="admin" aria-labelledby="admin-title">
+      <div className="admin__heading">
+        <h1 id="admin-title">Admin <span>dashboard</span></h1>
+        {(role === 'admin' || role === 'owner') && (
+          <span className={`admin__role admin__role--${role}`}>{roleLabels[role]}</span>
+        )}
+      </div>
+      {!supabase ? <p>Accounts are unavailable.</p> : session === undefined ? (
+        <p role="status">Checking login…</p>
+      ) : !session ? (
+        <div className="admin__panel">
+          <p>Sign in with an Admin or Owner account.</p>
+          <button className="race-button race-button--primary" type="button" onClick={onLogin}>Log In</button>
+        </div>
+      ) : accessError ? (
+        <div className="admin__panel">
+          <p role="alert">Could not verify access.</p>
+          <button className="race-button" type="button" onClick={refreshAccess}>Try again</button>
+        </div>
+      ) : role === undefined ? (
+        <p role="status">Checking Admin access…</p>
+      ) : role === 'admin' || role === 'owner' ? (
+        <PlayerManagement key={session.user.id + role} client={supabase} role={role}
+          userId={session.user.id} token={session.access_token} onAccessDenied={refreshAccess} />
+      ) : (
+        <p className="admin__panel" role="status">This account does not have Admin access.</p>
+      )}
+    </section>
   )
 }
