@@ -43,6 +43,10 @@ The game works as a guest. To enable accounts, copy `.env.example` to `.env.loca
 
 Signing up creates a private profile and default settings. Players can only read their own results. Result saving will use a trusted server.
 
+## Admin dashboard
+
+See the [Admin dashboard guide](docs/admin.md) for permissions, promoting a verified account, and verifying moderation locally.
+
 ## Planned technologies
 - React
 - TypeScript
