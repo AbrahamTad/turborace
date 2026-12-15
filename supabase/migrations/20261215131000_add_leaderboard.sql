@@ -4,7 +4,7 @@ create index race_results_rank_idx on public.race_results (time_ms, created_at, 
 
 -- The public projection exposes only rank, the saved public name and time.
 create function public.race_leaderboard()
-returns table (position integer, display_name text, time_ms integer)
+returns table ("position" integer, display_name text, time_ms integer)
 language sql stable
 security definer set search_path = ''
 as $$
