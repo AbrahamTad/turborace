@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type Phaser from 'phaser'
 import { useGameStore } from '../gameStore'
+import { DrivingControls } from './DrivingControls'
+import type { DrivingAction } from './race'
 import { RaceHud } from './RaceHud'
 import { RaceScreen } from './RaceScreen'
 
@@ -9,6 +11,7 @@ export function GameCanvas() {
   const hostRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [heldControls] = useState(() => new Set<DrivingAction>())
   const phase = useGameStore((state) => state.phase)
   const setPhase = useGameStore((state) => state.setPhase)
 
@@ -49,7 +52,7 @@ export function GameCanvas() {
         // Show an error if the scene never reports that it is ready.
         bootTimeout = window.setTimeout(fail, 10_000)
         // The scene calls this function to tell React to hide the loading message.
-        game = createGame(mount, () => {
+        game = createGame(mount, heldControls, () => {
           if (!active) return
 
           window.clearTimeout(bootTimeout)
@@ -63,7 +66,7 @@ export function GameCanvas() {
     void start()
     // React runs this cleanup when GameCanvas is removed.
     return stop
-  }, [])
+  }, [heldControls])
 
   useEffect(() => {
     if (status !== 'ready') return
@@ -107,6 +110,7 @@ export function GameCanvas() {
         <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
           {message}
         </p>
+        {status === 'ready' && phase === 'running' && <DrivingControls held={heldControls} />}
       </div>
       {status === 'ready' && phase === 'running' && (
         <p className="driving-controls">

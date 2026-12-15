@@ -46,6 +46,8 @@ export interface Controls {
   steer: number
 }
 
+export type DrivingAction = 'accelerate' | 'brake' | 'left' | 'right'
+
 export const START: RaceState = {
   // Start just behind the finish line so it is visible before driving.
   distance: -12,

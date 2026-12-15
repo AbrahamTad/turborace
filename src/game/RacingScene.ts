@@ -3,7 +3,7 @@ import { useGameStore } from '../gameStore'
 import { CrashEffects } from './crashEffects'
 import {
   createOpponents, isOffRoad, movePlayer, OPPONENTS, rankRacers, START, START_CLOCK,
-  stepRaceClock, updateFinishOrder, type RaceState,
+  stepRaceClock, updateFinishOrder, type DrivingAction, type RaceState,
 } from './race'
 import {
   createCarShadow, createOpponentView, createScenery, placeCar, PLAYER_CAR, preloadRaceImages, prepareRaceImages,
@@ -17,6 +17,7 @@ const CONTACT_MS = 650
 // The scene reads input, updates the race state and draws the result.
 export class RacingScene extends Phaser.Scene {
   private readonly onReady: () => void
+  private readonly heldControls: ReadonlySet<DrivingAction>
   private state = START
   private opponents = createOpponents()
   private raceStarted = false
@@ -38,8 +39,9 @@ export class RacingScene extends Phaser.Scene {
   private updateRoadsideProps!: ReturnType<typeof createRoadsideProps>
   private drawOpponents!: ReturnType<typeof createOpponentView>
 
-  constructor(onReady: () => void) {
+  constructor(heldControls: ReadonlySet<DrivingAction>, onReady: () => void) {
     super('Race')
+    this.heldControls = heldControls
     this.onReady = onReady
   }
 
@@ -118,7 +120,7 @@ export class RacingScene extends Phaser.Scene {
     return car
   }
 
-  // Read the held keys every frame and pass the elapsed time in seconds.
+  // Read the held controls every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
     const { raceVersion, phase, collision, setProgress, setTelemetry, setPhase, setCollision } = useGameStore.getState()
     if (this.raceVersion !== raceVersion) {
@@ -138,7 +140,8 @@ export class RacingScene extends Phaser.Scene {
 
     const previous = this.state
     const keys = this.cursors
-    const accelerate = keys?.up.isDown ?? false
+    const held = this.heldControls
+    const accelerate = held.has('accelerate') || !!keys?.up.isDown
     this.raceStarted ||= accelerate
     if (!this.raceStarted) return
 
@@ -146,9 +149,9 @@ export class RacingScene extends Phaser.Scene {
     this.crash.advance(delta)
     const proposed = movePlayer(previous, {
       accelerate,
-      brake: keys?.down.isDown ?? false,
+      brake: held.has('brake') || !!keys?.down.isDown,
       // Steering is -1 for left, 1 for right and 0 when both or neither are held.
-      steer: Number(keys?.right.isDown ?? false) - Number(keys?.left.isDown ?? false),
+      steer: Number(held.has('right') || !!keys?.right.isDown) - Number(held.has('left') || !!keys?.left.isDown),
     }, seconds)
     const travelFraction = this.advanceTraffic(proposed, seconds)
     if (collision !== (this.contactMs > 0)) setCollision(this.contactMs > 0)
