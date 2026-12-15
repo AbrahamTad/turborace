@@ -3,11 +3,12 @@ import { CHECKPOINTS } from './race'
 
 export const PLACES = ['1st', '2nd', '3rd', '4th']
 
-export function formatTime(ms: number) {
-  const tenths = Math.floor(ms / 100)
-  const minutes = String(Math.floor(tenths / 600)).padStart(2, '0')
-  const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, '0')
-  return `${minutes}:${seconds}.${tenths % 10}`
+export function formatTime(ms: number, precision: 1 | 3 = 1) {
+  const totalMs = Math.floor(ms)
+  const minutes = String(Math.floor(totalMs / 60_000)).padStart(2, '0')
+  const seconds = String(Math.floor(totalMs / 1_000) % 60).padStart(2, '0')
+  const fraction = String(totalMs % 1_000).padStart(3, '0').slice(0, precision)
+  return `${minutes}:${seconds}.${fraction}`
 }
 
 export function RaceHud() {
