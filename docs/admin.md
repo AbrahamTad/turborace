@@ -58,3 +58,12 @@ Run `npm run build` for TypeScript and the production bundle. Run `npx supabase@
 Use fictional identities such as Emma Larsson (`emma.larsson@example.test`), Oscar Berg (`oscar.berg@example.test`), and Sara Nilsson (`sara.nilsson@example.test`). For browser tests, create them in a dedicated local Supabase stack and set their names in **My Profile**. The pgTAP fixtures are created in transactions that roll back.
 
 If an older disposable account is still needed, sign in as that player locally and set its display name. To remove an obsolete fixture, first verify that the dashboard is connected to your disposable local stack. Search for the account, expand the card, and match the full email and UUID to your fixture records. Use **Delete account** and type the confirmation only after approving removal of that specific account and its race results. Leave accounts of uncertain origin in place.
+
+For confirmed legacy fixtures on the standard local TurboRace stack, use
+`node scripts/clean-up-demo-users.mjs /path/to/local-manifest.json` to preview a rename.
+The manifest is an array of objects with `id`, `oldEmail`, `newEmail`, and `displayName`.
+Use the UUID and original email from the local fixture record and a fictional name
+with a readable `example.test` address, such as Emma Larsson and `emma.larsson@example.test`.
+Keep your manifest outside the repository. Add `--apply` after reviewing the preview.
+The script updates login emails through the local Auth Admin API and saves the names
+in player profiles. Rerun the same manifest to finish a partially completed update.
