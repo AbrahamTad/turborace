@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import { useGameStore } from '../gameStore'
+import { defaultPlayerSettings, useGameStore, type PlayerSettings } from '../gameStore'
 import type { AccountView } from './AccountMenu'
 import { supabase } from './supabase'
 
@@ -9,74 +9,49 @@ const titles = { login: 'Log In', register: 'Create Account', profile: 'My Profi
 interface Props {
   view: AccountView
   session: Session | null | undefined
-  name: string | null | undefined
-  onName: (userId: string, name: string | null) => void
+  onRetry: () => void
   onView: (view: AccountView) => void
   onClose: () => void
 }
 
-function AccountForm({ view, session, name, onName, onView, onClose, client }: Props & { client: SupabaseClient }) {
-  const settings = useGameStore(state => state.playerSettings)
-  const [busy, setBusy] = useState(false)
+interface FormActivity {
+  busy: boolean
+  setBusy: (busy: boolean) => void
+}
+
+function AuthForm({ view, onView, onClose, client, busy, setBusy }: Pick<Props, 'onView' | 'onClose'> &
+  FormActivity & { view: 'login' | 'register'; client: SupabaseClient }) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const isAuth = view === 'login' || view === 'register'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
     const fields = new FormData(form)
+    const email = String(fields.get('email')).trim()
+    const password = String(fields.get('password'))
     setBusy(true)
     setNotice('')
     setError('')
 
     try {
-      if (isAuth) {
-        const email = String(fields.get('email')).trim()
-        const password = String(fields.get('password'))
-        if (view === 'register') {
-          const { data, error } = await client.auth.signUp({
-            email, password, options: { emailRedirectTo: new URL('/', window.location.origin).href },
-          })
-          if (error) setError('Could not create your account. Check your email and try another password.')
-          else if (data.session) onClose()
-          else {
-            form.reset()
-            setNotice('Check your email to confirm your account, then log in.')
-          }
-        } else {
-          const { error } = await client.auth.signInWithPassword({ email, password })
-          if (error?.code === 'user_banned') setError('This account is restricted.')
-          else if (error?.code === 'email_not_confirmed') setError('Confirm your email first, then log in.')
-          else if (error) setError('Could not log in. Check your email and password.')
-          else onClose()
-        }
-        return
-      }
-
-      if (!session) return
-      const userId = session.user.id
-      if (view === 'profile') {
-        const displayName = String(fields.get('name')).trim() || null
-        const { data, error } = await client.from('profiles').update({ display_name: displayName })
-          .eq('user_id', userId).select('display_name').single()
-        if (error) setError('Could not save your profile.')
+      if (view === 'register') {
+        const { data, error } = await client.auth.signUp({
+          email, password, options: { emailRedirectTo: new URL('/', window.location.origin).href },
+        })
+        if (error) setError('Could not create your account. Check your email and try another password.')
+        else if (data.session) onClose()
         else {
-          if (useGameStore.getState().session?.user.id === userId) onName(userId, data.display_name)
-          setNotice('Profile saved.')
+          form.reset()
+          setNotice('Check your email to confirm your account, then log in.')
         }
       } else {
-        const scheme = fields.get('scheme')
-        if (scheme !== 'keyboard' && scheme !== 'mouse' && scheme !== 'touch') return
-        const preferences = { sound_enabled: fields.has('sound'), control_scheme: scheme }
-        const { data, error } = await client.from('player_settings').update(preferences)
-          .eq('user_id', userId).select('sound_enabled, control_scheme').single()
-        if (error) setError('Could not save your settings.')
-        else {
-          useGameStore.getState().setPlayerSettings(userId, data)
-          setNotice('Settings saved.')
-        }
+        const { error } = await client.auth.signInWithPassword({ email, password })
+        if (error?.code === 'user_banned') setError('This account is restricted.')
+        else if (error?.code === 'email_not_confirmed') setError('Confirm your email first, then log in.')
+        else if (error) setError('Could not log in. Check your email and password.')
+        else onClose()
       }
     } catch {
       setError('Could not connect. Try again in a moment.')
@@ -85,46 +60,126 @@ function AccountForm({ view, session, name, onName, onView, onClose, client }: P
     }
   }
 
-  if (!isAuth && !session) return <p role="status">Log in to manage your account.</p>
-
   return (
     <form className="account-form" onSubmit={submit}>
-      {isAuth && (
+      <label>Email <input name="email" type="email" autoComplete="email" required autoFocus /></label>
+      <label>Password <input name="password" type="password" required
+        minLength={view === 'register' ? 8 : undefined}
+        autoComplete={view === 'register' ? 'new-password' : 'current-password'} /></label>
+      <div className="account-form__actions">
+        <button className="race-button race-button--primary" type="submit" disabled={busy}>{titles[view]}</button>
+        <button className="race-button" type="button" disabled={busy}
+          onClick={() => onView(view === 'login' ? 'register' : 'login')}>
+          {view === 'login' ? 'Create Account' : 'Back to Log In'}
+        </button>
+      </div>
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+    </form>
+  )
+}
+
+const nameError = 'Enter a display name of 1–40 characters without control characters, or leave it blank.'
+
+function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: FormActivity & {
+  view: 'profile' | 'settings'
+  client: SupabaseClient
+  user: Session['user']
+  name: string | null
+  settings: PlayerSettings
+}) {
+  const [displayName, setDisplayName] = useState(name ?? '')
+  const [sound, setSound] = useState(settings.sound_enabled)
+  const [scheme, setScheme] = useState<string>(settings.control_scheme)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  async function save(reset: boolean) {
+    if (busy) return
+    setNotice('')
+    setError('')
+    const nextName = reset ? null : displayName.trim() || null
+    const controls = reset ? defaultPlayerSettings.control_scheme : scheme
+
+    if (view === 'profile' && nextName && ([...nextName].length > 40 || /\p{Cc}/u.test(displayName))) {
+      setError(nameError)
+      return
+    }
+    if (view === 'settings' && controls !== 'keyboard' && controls !== 'mouse' && controls !== 'touch') {
+      setError('Choose keyboard, mouse or touch controls.')
+      return
+    }
+
+    setBusy(true)
+    const accountError = view === 'profile' ? 'Could not save your profile.' : 'Could not save your settings.'
+    try {
+      if (view === 'profile') {
+        const { data, error } = await client.rpc('save_player_profile', {
+          target_user_id: user.id, new_display_name: nextName,
+        })
+        if (error) {
+          setError(error.code === '23514' ? nameError : accountError)
+          return
+        }
+        useGameStore.getState().setProfileName(user.id, data)
+        setDisplayName(data ?? '')
+        setNotice(data === null ? 'Display name cleared.' : 'Profile saved.')
+      } else {
+        const { data, error } = await client.rpc('save_player_settings', {
+          target_user_id: user.id, new_sound_enabled: reset ? defaultPlayerSettings.sound_enabled : sound,
+          new_control_scheme: controls,
+        })
+        if (error) {
+          setError(accountError)
+          return
+        }
+        const { sound_enabled, control_scheme } = data
+        useGameStore.getState().setPlayerSettings(user.id, { sound_enabled, control_scheme })
+        setSound(sound_enabled)
+        setScheme(control_scheme)
+        setNotice(reset ? 'Default settings restored.' : 'Settings saved.')
+      }
+    } catch {
+      setError(accountError + ' Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="account-form" onSubmit={event => {
+      event.preventDefault()
+      void save(false)
+    }}>
+      {view === 'profile' ? (
         <>
-          <label>Email <input name="email" type="email" autoComplete="email" required autoFocus /></label>
-          <label>Password <input name="password" type="password" required
-            minLength={view === 'register' ? 8 : undefined}
-            autoComplete={view === 'register' ? 'new-password' : 'current-password'} /></label>
+          <p className="account-form__identity">{user.email}</p>
+          <label>Display name
+            <input name="name" autoComplete="nickname" autoFocus value={displayName} disabled={busy}
+              aria-describedby="display-name-help" onChange={event => setDisplayName(event.target.value)} />
+          </label>
+          <p id="display-name-help" className="account-form__identity">Up to 40 characters. Shown on the public leaderboard.</p>
         </>
-      )}
-      {view === 'profile' && (
-        <>
-          <p className="account-form__identity">{session?.user.email}</p>
-          <label>Display name <input name="name" autoComplete="nickname" autoFocus maxLength={40}
-            defaultValue={name ?? ''} /></label>
-        </>
-      )}
-      {view === 'settings' && (settings ? (
+      ) : (
         <>
           <label className="account-form__check">
-            <input name="sound" type="checkbox" defaultChecked={settings.sound_enabled} /> Game sound
+            <input name="sound" type="checkbox" autoFocus checked={sound} disabled={busy}
+              onChange={event => setSound(event.target.checked)} /> Game sound
           </label>
           <label>Preferred controls
-            <select name="scheme" defaultValue={settings.control_scheme}>
+            <select name="scheme" value={scheme} disabled={busy} onChange={event => setScheme(event.target.value)}>
               <option value="keyboard">Keyboard</option>
               <option value="mouse">Mouse</option>
               <option value="touch">Touch</option>
             </select>
           </label>
         </>
-      ) : <p role="status">Settings are unavailable. Try reopening after signing in again.</p>)}
+      )}
       <div className="account-form__actions">
-        {(view !== 'settings' || settings) && <button className="race-button race-button--primary"
-          type="submit" disabled={busy}>{isAuth ? titles[view] : 'Save changes'}</button>}
-        {isAuth && <button className="race-button" type="button" disabled={busy}
-          onClick={() => onView(view === 'login' ? 'register' : 'login')}>
-          {view === 'login' ? 'Create Account' : 'Back to Log In'}
-        </button>}
+        <button className="race-button race-button--primary" type="submit" disabled={busy}>Save changes</button>
+        <button className="race-button" type="button" disabled={busy} onClick={() => void save(true)}>
+          {view === 'profile' ? 'Clear display name' : 'Reset to defaults'}
+        </button>
       </div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
@@ -133,11 +188,18 @@ function AccountForm({ view, session, name, onName, onView, onClose, client }: P
 }
 
 export function AccountDialog(props: Props) {
+  const { view } = props
   const dialog = useRef<HTMLDialogElement>(null)
+  const [busy, setBusy] = useState(false)
+  const status = useGameStore(state => state.accountDataStatus)
+  const name = useGameStore(state => state.profileName)
+  const settings = useGameStore(state => state.playerSettings)
+  const isAuth = view === 'login' || view === 'register'
 
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
+    element?.querySelector<HTMLInputElement>('.account-form input')?.focus()
     return () => element?.close()
   }, [])
 
@@ -146,15 +208,26 @@ export function AccountDialog(props: Props) {
       onKeyDown={event => event.stopPropagation()}
       onCancel={event => {
         event.preventDefault()
-        props.onClose()
+        if (!busy) props.onClose()
       }}>
       <div className="account-dialog__heading">
-        <h2 id="account-dialog-title">{titles[props.view]}</h2>
+        <h2 id="account-dialog-title">{titles[view]}</h2>
         <button type="button" className="account-dialog__close" aria-label="Close account window"
-          onClick={props.onClose}>×</button>
+          disabled={busy} onClick={props.onClose}>×</button>
       </div>
-      {supabase ? <AccountForm key={props.view + (props.session?.user.id ?? '')} {...props} client={supabase} />
-        : <p>Accounts are unavailable. Guest racing is available.</p>}
+      {!supabase ? <p>Accounts are unavailable. Guest racing is available.</p>
+        : isAuth ? (
+          <AuthForm key={view} view={view} client={supabase} busy={busy} setBusy={setBusy}
+            onView={props.onView} onClose={props.onClose} />
+        ) : !props.session ? <p role="status">Log in to manage your account.</p>
+          : status === 'error' ? (
+            <div className="account-form">
+              <p role="alert">Could not load your profile and settings.</p>
+              <button type="button" className="race-button" onClick={props.onRetry}>Try again</button>
+            </div>
+          ) : status === 'loading' || !settings ? <p role="status">Loading your profile and settings…</p>
+            : <PreferencesForm key={view + props.session.user.id} view={view} client={supabase}
+              user={props.session.user} name={name} settings={settings} busy={busy} setBusy={setBusy} />}
     </dialog>
   )
 }

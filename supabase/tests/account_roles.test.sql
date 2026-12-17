@@ -1,15 +1,24 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(51);
+select plan(53);
 
 insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data)
 values
-  ('35000000-0000-0000-0000-000000000001', 'owner-35@example.test', now(), now(), '{}'),
-  ('35000000-0000-0000-0000-000000000002', 'admin-35@example.test', now(), now(), '{}'),
-  ('35000000-0000-0000-0000-000000000003', 'player-35@example.test', now(), now(), '{"role":"owner"}'),
-  ('35000000-0000-0000-0000-000000000004', 'unverified-35@example.test', null, now(), '{}'),
-  ('35000000-0000-0000-0000-000000000005', 'deletion-35@example.test', now(), now(), '{}');
+  ('35000000-0000-0000-0000-000000000001', 'elias.lund@example.test', now(), now(), '{}'),
+  ('35000000-0000-0000-0000-000000000002', 'alma.sand@example.test', now(), now(), '{}'),
+  ('35000000-0000-0000-0000-000000000003', 'adam.vik@example.test', now(), now(), '{"role":"owner"}'),
+  ('35000000-0000-0000-0000-000000000004', 'freja.ek@example.test', null, now(), '{}'),
+  ('35000000-0000-0000-0000-000000000005', 'vera.dahl@example.test', now(), now(), '{}');
+
+update public.profiles p set display_name = names.display_name
+from (values
+  ('35000000-0000-0000-0000-000000000001'::uuid, 'Elias Lund'),
+  ('35000000-0000-0000-0000-000000000002'::uuid, 'Alma Sand'),
+  ('35000000-0000-0000-0000-000000000003'::uuid, 'Adam Vik'),
+  ('35000000-0000-0000-0000-000000000004'::uuid, 'Freja Ek'),
+  ('35000000-0000-0000-0000-000000000005'::uuid, 'Vera Dahl')
+) names(user_id, display_name) where p.user_id = names.user_id;
 
 insert into auth.sessions (id, user_id)
 select id, id from auth.users where id::text like '35000000-0000-0000-0000-00000000000%';
@@ -23,11 +32,11 @@ select ok(not has_function_privilege('service_role', 'private.bootstrap_owner(uu
   'Service API credentials cannot run bootstrap');
 select throws_ok($$ select private.bootstrap_owner('35000000-0000-0000-0000-000000000001', 'wrong@example.test') $$,
   '22023', null, 'Bootstrap verifies both email and UUID');
-select throws_ok($$ select private.bootstrap_owner('35000000-0000-0000-0000-000000000004', 'unverified-35@example.test') $$,
+select throws_ok($$ select private.bootstrap_owner('35000000-0000-0000-0000-000000000004', 'freja.ek@example.test') $$,
   '22023', null, 'Bootstrap requires verified email');
-select is(private.bootstrap_owner('35000000-0000-0000-0000-000000000001', 'owner-35@example.test'),
+select is(private.bootstrap_owner('35000000-0000-0000-0000-000000000001', 'elias.lund@example.test'),
   '35000000-0000-0000-0000-000000000001'::uuid, 'Operator can bootstrap one verified Owner');
-select throws_ok($$ select private.bootstrap_owner('35000000-0000-0000-0000-000000000002', 'admin-35@example.test') $$,
+select throws_ok($$ select private.bootstrap_owner('35000000-0000-0000-0000-000000000002', 'alma.sand@example.test') $$,
   'PT409', null, 'A second bootstrap cannot add another Owner');
 select throws_ok($$ update private.admin_users set role = 'admin' where role = 'owner' $$,
   'PT409', null, 'Last Owner cannot be demoted');
@@ -74,6 +83,8 @@ select lives_ok($$ select public.admin_manage_player('35000000-0000-0000-0000-00
   'clear_results', '35000000-0000-0000-0000-000000000003', 'CLEAR RESULTS') $$,
   'Admin can moderate Player race results');
 select is_empty('select * from public.profiles where user_id <> auth.uid()', 'Admin stays subject to profile RLS');
+select throws_ok($$ select public.save_player_profile('35000000-0000-0000-0000-000000000003', 'New name') $$,
+  '42501', null, 'Admin cannot save another account’s profile');
 
 set local request.jwt.claims = '{"sub":"35000000-0000-0000-0000-000000000001","session_id":"35000000-0000-0000-0000-000000000001"}';
 select is(public.current_account_role(), 'owner', 'Owner role is returned to the current account');
@@ -104,12 +115,14 @@ select isnt_empty('select * from public.player_settings', 'Demoted account retai
 set local request.jwt.claims = '{"sub":"35000000-0000-0000-0000-000000000001","session_id":"35000000-0000-0000-0000-000000000001"}';
 select lives_ok($$ select public.admin_manage_player('35000000-0000-0000-0000-000000000002',
   'restrict', '35000000-0000-0000-0000-000000000002') $$, 'Owner can restrict Admin');
-select is((select count(*) from public.admin_list_accounts('admin-35', 0, 'admin', 'restricted')),
+select is((select count(*) from public.admin_list_accounts('alma.sand', 0, 'admin', 'restricted')),
   1::bigint, 'Restricted Admin appears in filtered accounts');
 set local request.jwt.claims = '{"sub":"35000000-0000-0000-0000-000000000002","session_id":"35000000-0000-0000-0000-000000000002"}';
 select is(public.current_account_role(), null, 'Restricted session is no longer active');
 select throws_ok('select * from public.admin_list_accounts()', '42501', null, 'Restricted session cannot list accounts');
 select is_empty('select * from public.player_settings', 'Restricted session cannot read settings');
+select throws_ok($$ select public.save_player_settings(auth.uid(), true, 'keyboard') $$,
+  '42501', null, 'Restricted session cannot reset settings');
 
 set local request.jwt.claims = '{"sub":"35000000-0000-0000-0000-000000000001","session_id":"35000000-0000-0000-0000-000000000001"}';
 select lives_ok($$ select public.admin_manage_player('35000000-0000-0000-0000-000000000002',

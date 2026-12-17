@@ -4,15 +4,15 @@ set local search_path = public, extensions;
 select plan(19);
 
 insert into auth.users (id, email, is_anonymous) values
-  ('10000000-0000-0000-0000-000000000001', 'race-one@example.test', false),
-  ('10000000-0000-0000-0000-000000000002', 'race-two@example.test', false),
+  ('10000000-0000-0000-0000-000000000001', 'lina.sjoberg@example.test', false),
+  ('10000000-0000-0000-0000-000000000002', 'felix.berg@example.test', false),
   ('10000000-0000-0000-0000-000000000003', null, true);
 insert into auth.sessions (id, user_id) values
   ('10000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000001'),
   ('10000000-0000-0000-0000-000000000022', '10000000-0000-0000-0000-000000000002'),
   ('10000000-0000-0000-0000-000000000033', '10000000-0000-0000-0000-000000000003');
 
-update public.profiles set display_name = 'Indigo' where user_id = '10000000-0000-0000-0000-000000000001';
+update public.profiles set display_name = 'Lina Sjöberg' where user_id = '10000000-0000-0000-0000-000000000001';
 
 set local role anon;
 select throws_ok($$ select public.save_race_result('10000000-0000-0000-0000-000000000101',
@@ -61,13 +61,13 @@ update public.race_results set created_at = now() - interval '1 second'
   where id = '10000000-0000-0000-0000-000000000102';
 set local role anon;
 select results_eq('select * from public.race_leaderboard()',
-  $$ values (1, 'Player'::text, 18000), (2, 'Player'::text, 20000), (3, 'Indigo'::text, 20000) $$,
+  $$ values (1, 'Player'::text, 18000), (2, 'Player'::text, 20000), (3, 'Lina Sjöberg'::text, 20000) $$,
   'Public rankings expose only position, display name and time, and put earlier saves first in a tie');
 reset role;
 update public.race_results set created_at = now();
 set local role anon;
 select results_eq('select * from public.race_leaderboard()',
-  $$ values (1, 'Player'::text, 18000), (2, 'Indigo'::text, 20000), (3, 'Player'::text, 20000) $$,
+  $$ values (1, 'Player'::text, 18000), (2, 'Lina Sjöberg'::text, 20000), (3, 'Player'::text, 20000) $$,
   'Result UUID breaks ties on both time and timestamp');
 reset role;
 
@@ -84,10 +84,10 @@ select throws_ok($$ select public.save_race_result('10000000-0000-0000-0000-0000
   '10000000-0000-0000-0000-000000000001', 20000, 1) $$, '42501', null, 'A revoked session cannot submit races');
 reset role;
 
-update public.profiles set display_name = 'Azure' where user_id = '10000000-0000-0000-0000-000000000002';
+update public.profiles set display_name = 'Felix Berg' where user_id = '10000000-0000-0000-0000-000000000002';
 set local role anon;
 select is((select display_name from public.race_leaderboard() where "position" = 1),
-  'Azure', 'The public board uses the current display name');
+  'Felix Berg', 'The public board uses the current display name');
 reset role;
 
 select * from finish();

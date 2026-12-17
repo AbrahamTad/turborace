@@ -3,10 +3,19 @@ import { create } from 'zustand'
 import { queueRaceResult, type CompletedRace } from './game/raceResultQueue'
 import { createOpponents, rankRacers, START, START_CLOCK, type RaceClock, type RaceStanding, type RaceState } from './game/race'
 
-interface PlayerSettings {
+export interface PlayerSettings {
   sound_enabled: boolean
   control_scheme: 'keyboard' | 'mouse' | 'touch'
 }
+
+export const defaultPlayerSettings: PlayerSettings = { sound_enabled: true, control_scheme: 'keyboard' }
+
+interface AccountData {
+  profileName: string | null
+  playerSettings: PlayerSettings
+}
+
+type AccountDataStatus = 'loading' | 'ready' | 'error'
 
 type RaceProgress = Pick<RaceState, 'laps' | 'checkpoints'>
 type RaceTelemetry = RaceClock & { speedKph: number; offRoad: boolean }
@@ -14,7 +23,9 @@ export type RacePhase = 'menu' | 'running' | 'paused' | 'finished'
 
 interface GameStore {
   session: Session | null | undefined
+  profileName: string | null
   playerSettings: PlayerSettings | null
+  accountDataStatus: AccountDataStatus
   progress: RaceProgress
   standings: RaceStanding[]
   telemetry: RaceTelemetry
@@ -24,6 +35,8 @@ interface GameStore {
   phase: RacePhase
   collision: boolean
   setSession: (session: Session | null) => void
+  setAccountData: (userId: string, data: AccountData | 'loading' | 'error') => void
+  setProfileName: (userId: string, profileName: string | null) => void
   setPlayerSettings: (userId: string, settings: PlayerSettings) => void
   setProgress: (progress: RaceProgress) => void
   setStandings: (standings: RaceStanding[]) => void
@@ -41,7 +54,9 @@ const startTelemetry = { ...START_CLOCK, speedKph: 0, offRoad: false }
 // React uses selectors. Phaser reads the same store with getState().
 export const useGameStore = create<GameStore>((set) => ({
   session: undefined,
+  profileName: null,
   playerSettings: null,
+  accountDataStatus: 'loading',
   progress: startProgress,
   standings: startStandings,
   telemetry: startTelemetry,
@@ -57,7 +72,9 @@ export const useGameStore = create<GameStore>((set) => ({
       // Clear the previous player's settings and tell Phaser to reset the car.
       return {
         session,
+        profileName: null,
         playerSettings: null,
+        accountDataStatus: 'loading',
         raceEntry: null,
         completedRace: null,
         progress: startProgress,
@@ -70,6 +87,13 @@ export const useGameStore = create<GameStore>((set) => ({
     }
     return { session }
   }),
+  setAccountData: (userId, data) => set((state) => {
+    if (state.session?.user.id !== userId) return state
+    return typeof data === 'string' ? { accountDataStatus: data } : { ...data, accountDataStatus: 'ready' }
+  }),
+  setProfileName: (userId, profileName) => set((state) =>
+    state.session?.user.id === userId ? { profileName } : state
+  ),
   setPlayerSettings: (userId, playerSettings) => set((state) =>
     state.session?.user.id === userId ? { playerSettings } : state
   ),

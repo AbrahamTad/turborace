@@ -22,6 +22,10 @@ const actionMessages = {
   change_role: 'Role updated.',
 }
 
+function playerName(player: PlayerAccount) {
+  return player.display_name?.trim() || 'Unnamed player'
+}
+
 const confirmationText = { delete: 'DELETE', clear_results: 'CLEAR RESULTS', change_role: 'CHANGE ROLE' } as const
 
 type Moderation = { player: PlayerAccount } & (
@@ -55,7 +59,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
         if (allowed) onConfirm(confirmation)
       }}>
         <h2 id="confirm-title">{actionLabels[action]}?</h2>
-        <p><strong>{player.email ?? player.display_name ?? player.user_id}</strong></p>
+        <p><strong>{playerName(player)}</strong><br />{player.email ?? player.user_id}</p>
         {selection.action === 'change_role' && (
           <p>Change from {roleLabels[player.role]} to {roleLabels[selection.nextRole]}.</p>
         )}
@@ -252,16 +256,21 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
             <li key={player.user_id}>
               <details>
                 <summary>
-                  <span className="admin__identity"><strong>{player.display_name ?? player.email ?? player.user_id}</strong>
-                    {player.display_name && player.email && <small>{player.email}</small>}</span>
-                  <span className={`admin__role admin__role--${player.role}`}>{roleLabels[player.role]}</span>
-                  <span className={`admin__status${player.restricted ? ' admin__status--restricted' : ''}`}>
-                    {player.restricted ? 'Restricted' : 'Active'}</span>
+                  <span className="admin__identity">
+                    <strong>{playerName(player)}</strong>
+                    {player.email && <small>{player.email}</small>}
+                  </span>
+                  <span className="admin__badges">
+                    <span className={`admin__role admin__role--${player.role}`}>{roleLabels[player.role]}</span>
+                    <span className={`admin__status${player.restricted ? ' admin__status--restricted' : ''}`}>
+                      {player.restricted ? 'Restricted' : 'Active'}
+                    </span>
+                  </span>
                   <span className="admin__joined">{player.created_at ? <>Joined <time dateTime={player.created_at}>
                     {new Date(player.created_at).toLocaleDateString()}</time></> : 'Date unknown'}</span>
                 </summary>
                 <dl>
-                  <div><dt>Display name</dt><dd>{player.display_name ?? 'Unset'}</dd></div>
+                  <div><dt>Email</dt><dd>{player.email ?? 'Unavailable'}</dd></div>
                   <div><dt>Email verified</dt><dd>{player.email_verified ? 'Yes' : 'No'}</dd></div>
                   <div><dt>User ID</dt><dd>{player.user_id}</dd></div>
                 </dl>

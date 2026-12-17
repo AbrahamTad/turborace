@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useGameStore } from '../gameStore'
+import { defaultPlayerSettings, useGameStore } from '../gameStore'
 import { supabase } from './supabase'
 
 export const roleLabels = { player: 'Player', admin: 'Admin', owner: 'Owner' } as const
@@ -9,10 +9,17 @@ export function useAccount() {
   const session = useGameStore(state => state.session)
   const userId = session?.user.id
   const token = session?.access_token
-  const [profile, setProfile] = useState<{ userId: string; name: string | null }>()
+  const name = useGameStore(state => state.profileName)
+  const [dataRevision, setDataRevision] = useState(0)
   const [access, setAccess] = useState<{ token: string; role: AccountRole | null; error: boolean }>()
   const [revision, setRevision] = useState(0)
   const refreshAccess = useCallback(() => setRevision(value => value + 1), [])
+
+  function retryAccountData() {
+    if (!userId) return
+    useGameStore.getState().setAccountData(userId, 'loading')
+    setDataRevision(value => value + 1)
+  }
 
   useEffect(() => {
     const setSession = useGameStore.getState().setSession
@@ -29,16 +36,24 @@ export function useAccount() {
     const client = supabase
     const request = new AbortController()
 
-    void client.from('profiles').select('display_name').eq('user_id', userId)
-      .abortSignal(request.signal).maybeSingle().then(({ data }) => {
-        if (!request.signal.aborted && data) setProfile({ userId, name: data.display_name })
+    const setData = useGameStore.getState().setAccountData
+
+    void Promise.all([
+      client.from('profiles').select('display_name').eq('user_id', userId)
+        .abortSignal(request.signal).maybeSingle(),
+      client.from('player_settings').select('sound_enabled, control_scheme').eq('user_id', userId)
+        .abortSignal(request.signal).maybeSingle(),
+    ]).then(([profile, settings]) => {
+      if (request.signal.aborted) return
+      setData(userId, profile.error || settings.error ? 'error' : {
+        profileName: profile.data?.display_name ?? null,
+        playerSettings: settings.data ?? defaultPlayerSettings,
       })
-    void client.from('player_settings').select('sound_enabled, control_scheme').eq('user_id', userId)
-      .abortSignal(request.signal).maybeSingle().then(({ data }) => {
-        if (!request.signal.aborted && data) useGameStore.getState().setPlayerSettings(userId, data)
-      })
+    }).catch(() => {
+      if (!request.signal.aborted) setData(userId, 'error')
+    })
     return () => request.abort()
-  }, [userId])
+  }, [dataRevision, userId])
 
   useEffect(() => {
     if (!supabase || !token) return
@@ -72,10 +87,10 @@ export function useAccount() {
   const currentAccess = access?.token === token && token ? access : undefined
   return {
     session,
-    name: profile?.userId === userId ? profile?.name : undefined,
+    name,
     role: currentAccess?.role,
     accessError: currentAccess?.error ?? false,
-    setName: (id: string, name: string | null) => setProfile({ userId: id, name }),
+    retryAccountData,
     refreshAccess,
   }
 }
