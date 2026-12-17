@@ -163,11 +163,11 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
       ) : (
         <>
           <label className="account-form__check">
-            <input name="sound" type="checkbox" checked={sound} disabled={busy}
+            <input name="sound" type="checkbox" autoFocus checked={sound} disabled={busy}
               onChange={event => setSound(event.target.checked)} /> Game sound
           </label>
           <label>Preferred controls
-            <select name="scheme" autoFocus value={scheme} disabled={busy} onChange={event => setScheme(event.target.value)}>
+            <select name="scheme" value={scheme} disabled={busy} onChange={event => setScheme(event.target.value)}>
               <option value="keyboard">Keyboard</option>
               <option value="mouse">Mouse</option>
               <option value="touch">Touch</option>
@@ -199,6 +199,7 @@ export function AccountDialog(props: Props) {
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
+    element?.querySelector<HTMLInputElement>('.account-form input')?.focus()
     return () => element?.close()
   }, [])
 
