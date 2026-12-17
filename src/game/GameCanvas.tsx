@@ -29,10 +29,15 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
     let active = true
     let game: Phaser.Game | undefined
     let bootTimeout: number | undefined
+    const resize = new ResizeObserver(() => {
+      const scale = game?.scale
+      if (scale?.getParentBounds()) scale.refresh()
+    })
 
     function stop() {
       active = false
       window.clearTimeout(bootTimeout)
+      resize.disconnect()
       // Remove the old mount now because Phaser finishes cleanup on a later frame.
       mount.remove()
       game?.destroy(true)
@@ -60,6 +65,7 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
           if (!active) return
 
           window.clearTimeout(bootTimeout)
+          resize.observe(mount)
           setStatus('ready')
         })
       } catch {
@@ -98,10 +104,11 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
     ready: 'Racing track ready.',
     error: 'Could not start the game. Reload the page to try again.',
   }[status]
+  const racing = status === 'ready' && phase === 'running'
 
   return (
-    <section className="race" aria-label="Racing track">
-      {status === 'ready' && phase === 'running' && (
+    <section className={racing ? 'race race--running' : 'race'} aria-label="Racing track">
+      {racing && (
         <div className="race-toolbar">
           <RaceHud />
           <button ref={actionRef} className="race-button" type="button" onClick={() => setPhase('paused')}>
@@ -109,26 +116,29 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
           </button>
         </div>
       )}
-      <div className={status === 'ready' && phase !== 'running' ? 'game game--hidden' : 'game'}>
-        <div className="game__host" ref={hostRef} aria-hidden="true" />
-        <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
-          {message}
-        </p>
-        {status === 'ready' && phase === 'running' && <DrivingControls held={heldControls} />}
+      <div className={racing ? 'race-playfield race-playfield--running' : 'race-playfield'}>
+        <div className={status === 'ready' && !racing ? 'game game--hidden' : 'game'}>
+          <div className="game__host" ref={hostRef} aria-hidden="true" />
+          <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
+            {message}
+          </p>
+        </div>
+        {racing && <DrivingControls held={heldControls} />}
       </div>
-      {status === 'ready' && phase === 'running' && (
+      {racing && (
         <p className="driving-controls">
           {controlScheme === 'keyboard' ? (
             <>
-              <span><kbd>↑</kbd> Accelerate</span>
-              <span><kbd>↓</kbd> Brake</span>
-              <span><kbd>←</kbd> Steer left</span>
-              <span><kbd>→</kbd> Steer right</span>
+              <span className="driving-controls__touch">Press and hold the on-screen arrows, Gas or Brake.</span>
+              <span className="driving-controls__key"><kbd>↑</kbd> Accelerate</span>
+              <span className="driving-controls__key"><kbd>↓</kbd> Brake</span>
+              <span className="driving-controls__key"><kbd>←</kbd> Steer left</span>
+              <span className="driving-controls__key"><kbd>→</kbd> Steer right</span>
             </>
           ) : (
-            <span>{controlScheme === 'touch' ? 'Press and hold' : 'Click and hold'} the on-screen arrows, Gas or Brake.</span>
+            <span>Press and hold the on-screen arrows, Gas or Brake.</span>
           )}
-          <span><kbd>Esc</kbd> Pause</span>
+          <span className="driving-controls__key"><kbd>Esc</kbd> Pause</span>
         </p>
       )}
       {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry} />}

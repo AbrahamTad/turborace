@@ -39,6 +39,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
 }) {
   const { player, action } = selection
   const dialog = useRef<HTMLDialogElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
   const [confirmation, setConfirmation] = useState('')
   const requiredText = action === 'restrict' || action === 'unrestrict' ? undefined : confirmationText[action]
   const allowed = !requiredText || confirmation === requiredText
@@ -46,6 +47,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
+    cancel.current?.focus()
     return () => element?.close()
   }, [])
 
@@ -72,7 +74,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
           <input value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" required />
         </label>}
         <div className="admin__actions">
-          <button type="button" onClick={onCancel} autoFocus>Cancel</button>
+          <button ref={cancel} type="button" onClick={onCancel}>Cancel</button>
           <button type="submit" className={action === 'delete' ? 'admin__danger' : 'admin__primary'}
             disabled={!allowed}>{actionLabels[action]}</button>
         </div>

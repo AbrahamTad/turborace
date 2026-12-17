@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: clamp(1rem, 3vw, 2rem);
+  margin-bottom: clamp(0.75rem, 2vw, 1.5rem);
   padding-bottom: 0.75rem;
   border-bottom: 1px solid #394a68;
 }
@@ -16,6 +16,11 @@
   padding: 0;
   border: 0;
   text-decoration: none;
+}
+
+.site-header .game-brand:focus-visible {
+  outline: 2px solid #62d8ff;
+  outline-offset: 3px;
 }
 
 .account-menu {
@@ -70,7 +75,9 @@
 .account-menu__dropdown {
   position: absolute;
   inset: calc(100% + 0.5rem) 0 auto auto;
-  width: min(16rem, calc(100vw - 2.5rem));
+  width: min(16rem, calc(100vw - 2 * var(--page-gutter)));
+  max-height: calc(100dvh - 4.5rem);
+  overflow: auto;
   padding: 0.4rem;
   border: 1px solid #596a92;
   border-radius: 0.85rem;
@@ -111,6 +118,10 @@
 .account-menu__name {
   border-bottom: 1px solid #394a68;
   color: #b7c4df;
+}
+
+.account-menu__dropdown :focus-visible {
+  outline-offset: -3px;
 }
 
 .account-menu__error,
@@ -171,6 +182,10 @@
   flex-wrap: wrap;
 }
 
+.account-form__actions > button {
+  flex: 1 1 max-content;
+}
+
 .account-form__identity {
   color: #b7c4df;
   overflow-wrap: anywhere;
@@ -196,6 +211,7 @@
 .account-form input:not([type="checkbox"]),
 .account-form select {
   width: 100%;
+  min-width: 0;
   min-height: 2.75rem;
   padding: 0.55rem 0.75rem;
   border: 1px solid #596a92;
