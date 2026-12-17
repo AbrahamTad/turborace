@@ -1,15 +1,15 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(40);
+select plan(42);
 
 insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data)
 values
-  ('20000000-0000-0000-0000-000000000001', 'admin@example.test', now(), now(), '{}'),
-  ('20000000-0000-0000-0000-000000000002', 'driver@example.test', now(), now(), '{"role":"admin"}'),
-  ('20000000-0000-0000-0000-000000000003', 'unverified@example.test', null, now(), '{}'),
-  ('20000000-0000-0000-0000-000000000004', 'other-admin@example.test', now(), now(), '{}'),
-  ('20000000-0000-0000-0000-000000000005', 'anonymous@example.test', now(), now(), '{}');
+  ('20000000-0000-0000-0000-000000000001', 'mikael.holm@example.test', now(), now(), '{}'),
+  ('20000000-0000-0000-0000-000000000002', 'sara.nilsson@example.test', now(), now(), '{"role":"admin"}'),
+  ('20000000-0000-0000-0000-000000000003', 'nora.lind@example.test', null, now(), '{}'),
+  ('20000000-0000-0000-0000-000000000004', 'leo.ek@example.test', now(), now(), '{}'),
+  ('20000000-0000-0000-0000-000000000005', 'maja.berg@example.test', now(), now(), '{}');
 update auth.users set is_anonymous = true where id = '20000000-0000-0000-0000-000000000005';
 
 insert into auth.sessions (id, user_id)
@@ -25,8 +25,13 @@ insert into private.admin_users values
   ('20000000-0000-0000-0000-000000000001'),
   ('20000000-0000-0000-0000-000000000003'),
   ('20000000-0000-0000-0000-000000000005');
-update public.profiles set display_name = 'Test Driver'
-where user_id = '20000000-0000-0000-0000-000000000002';
+update public.profiles p set display_name = names.display_name
+from (values
+  ('20000000-0000-0000-0000-000000000001'::uuid, 'Mikael Holm'),
+  ('20000000-0000-0000-0000-000000000002'::uuid, 'Sara Nilsson'),
+  ('20000000-0000-0000-0000-000000000003'::uuid, 'Nora Lind'),
+  ('20000000-0000-0000-0000-000000000004'::uuid, 'Leo Ek')
+) names(user_id, display_name) where p.user_id = names.user_id;
 insert into public.race_results (user_id, time_ms)
 values ('20000000-0000-0000-0000-000000000002', 15000);
 
@@ -72,12 +77,16 @@ select throws_ok('select * from public.admin_list_players()', '42501', null, 'An
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000001","session_id":"20000000-0000-0000-0000-000000000001"}';
 select results_eq($$ select email, display_name, email_verified, restricted, is_admin
-  from public.admin_list_players('TEST DRIVER') $$,
-  $$ values ('driver@example.test'::text, 'Test Driver'::text, true, false, false) $$,
+  from public.admin_list_players('SARA NILSSON') $$,
+  $$ values ('sara.nilsson@example.test'::text, 'Sara Nilsson'::text, true, false, false) $$,
   'Admin can search for and view a player profile');
-select is((select email_verified from public.admin_list_players('unverified')), false, 'Admin can see verification status');
-select is((select is_admin from public.admin_list_players('admin@example.test')
-  where email = 'admin@example.test'), true, 'Admin can see membership');
+select is((select user_id from public.admin_list_accounts('SARA.NILSSON@EXAMPLE.TEST')),
+  '20000000-0000-0000-0000-000000000002'::uuid, 'Dashboard searches by email');
+select is((select display_name from public.admin_list_accounts('20000000-0000-0000-0000-000000000002')),
+  'Sara Nilsson', 'Dashboard searches by UUID');
+select is((select email_verified from public.admin_list_players('nora.lind')), false, 'Admin can see verification status');
+select is((select is_admin from public.admin_list_players('mikael.holm@example.test')
+  where email = 'mikael.holm@example.test'), true, 'Admin can see membership');
 select is_empty($$ select * from public.admin_list_players('%') $$, 'Search treats percent as a literal');
 select throws_ok('select encrypted_password from auth.users',
   '42501', null, 'Admins cannot read credentials directly');
@@ -95,7 +104,7 @@ select throws_ok($$ select public.admin_manage_player(auth.uid(), 'delete', auth
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'restrict', '20000000-0000-0000-0000-000000000002') $$,
   'Admin can restrict a Player');
-select is((select restricted from public.admin_list_players('driver@example.test')), true, 'Restricted status is visible');
+select is((select restricted from public.admin_list_players('sara.nilsson@example.test')), true, 'Restricted status is visible');
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'restrict', '20000000-0000-0000-0000-000000000002') $$,
   'Repeating a restriction succeeds safely');
@@ -111,7 +120,7 @@ set local request.jwt.claims =
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'unrestrict', '20000000-0000-0000-0000-000000000002') $$,
   'Admin can unrestrict a Player');
-select is((select restricted from public.admin_list_players('driver@example.test')), false, 'Restriction is cleared');
+select is((select restricted from public.admin_list_players('sara.nilsson@example.test')), false, 'Restriction is cleared');
 
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000002","session_id":"20000000-0000-0000-0000-000000000002"}';
@@ -136,7 +145,7 @@ select throws_ok($$ select public.admin_manage_player(
 select lives_ok($$ select public.admin_manage_player(
   '20000000-0000-0000-0000-000000000002', 'delete', '20000000-0000-0000-0000-000000000002', 'DELETE') $$,
   'Admin can delete a Player');
-select is_empty($$ select * from public.admin_list_players('driver@example.test') $$, 'Deleted account leaves the list');
+select is_empty($$ select * from public.admin_list_players('sara.nilsson@example.test') $$, 'Deleted account leaves the list');
 
 set local request.jwt.claims =
   '{"sub":"20000000-0000-0000-0000-000000000004","session_id":"20000000-0000-0000-0000-000000000004"}';

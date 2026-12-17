@@ -52,3 +52,9 @@ npx supabase@3.5.0 db push --local
 ## Verification
 
 Run `npm run build` for TypeScript and the production bundle. Run `npx supabase@3.5.0 test db` against a disposable local Supabase project with the migrations applied and an empty Owner slot. The database tests roll back their fixtures. Browser tests should use a disposable project and verified test accounts for each role.
+
+### Disposable local accounts
+
+Use fictional identities such as Emma Larsson (`emma.larsson@example.test`), Oscar Berg (`oscar.berg@example.test`), and Sara Nilsson (`sara.nilsson@example.test`). For browser tests, create them in a dedicated local Supabase stack and set their names in **My Profile**. The pgTAP fixtures are created in transactions that roll back.
+
+If an older disposable account is still needed, sign in as that player locally and set its display name. To remove an obsolete fixture, first verify that the dashboard is connected to your disposable local stack. Search for the account, expand the card, and match the full email and UUID to your fixture records. Use **Delete account** and type the confirmation only after approving removal of that specific account and its race results. Leave accounts of uncertain origin in place.
