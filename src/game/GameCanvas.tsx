@@ -16,6 +16,7 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
   const [heldControls] = useState(() => new Set<DrivingAction>())
   const { status: saveStatus, revision, retry } = useRaceResultSaving()
   const phase = useGameStore((state) => state.phase)
+  const controlScheme = useGameStore(state => state.playerSettings?.control_scheme ?? 'keyboard')
   const setPhase = useGameStore((state) => state.setPhase)
 
   useEffect(() => {
@@ -117,10 +118,16 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
       </div>
       {status === 'ready' && phase === 'running' && (
         <p className="driving-controls">
-          <span><kbd>↑</kbd> Accelerate</span>
-          <span><kbd>↓</kbd> Brake</span>
-          <span><kbd>←</kbd> Steer left</span>
-          <span><kbd>→</kbd> Steer right</span>
+          {controlScheme === 'keyboard' ? (
+            <>
+              <span><kbd>↑</kbd> Accelerate</span>
+              <span><kbd>↓</kbd> Brake</span>
+              <span><kbd>←</kbd> Steer left</span>
+              <span><kbd>→</kbd> Steer right</span>
+            </>
+          ) : (
+            <span>{controlScheme === 'touch' ? 'Press and hold' : 'Click and hold'} the on-screen arrows, Gas or Brake.</span>
+          )}
           <span><kbd>Esc</kbd> Pause</span>
         </p>
       )}

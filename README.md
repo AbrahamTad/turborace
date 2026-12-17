@@ -41,7 +41,7 @@ The game works as a guest. To enable accounts, copy `.env.example` to `.env.loca
 3. In Auth settings, enable email signup and confirmation. Set the Site URL to your game and allow `http://localhost:5173/` for testing.
 4. Restart Vite. To send emails outside your project team, set up a mail provider. [Custom SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp)
 
-Signing up creates a private profile and default settings.
+Signing up creates a private profile and default settings. Open **My Profile** to save or clear your public display name. Open **Settings** to save sound and preferred driving controls or restore the defaults of sound on and keyboard controls. Changes are saved to the signed-in account.
 
 ## Race results and leaderboard
 

@@ -28,7 +28,7 @@ export function App() {
       <main>
         {admin ? <AdminPage account={account} onLogin={() => openAccount('login')} /> : <GameCanvas playerName={account.name} />}
       </main>
-      {view && <AccountDialog view={view} session={account.session} name={account.name} onName={account.setName}
+      {view && <AccountDialog view={view} session={account.session} onRetry={account.retryAccountData}
         onView={setView} onClose={() => {
           setView(null)
           requestAnimationFrame(() => trigger.current?.focus())

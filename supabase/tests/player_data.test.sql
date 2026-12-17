@@ -1,11 +1,11 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(40);
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-000000000001', 'one@example.test'),
-  ('00000000-0000-0000-0000-000000000002', 'two@example.test');
+  ('00000000-0000-0000-0000-000000000001', 'emma.larsson@example.test'),
+  ('00000000-0000-0000-0000-000000000002', 'oscar.berg@example.test');
 
 insert into auth.sessions (id, user_id) values
   ('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000001'),
@@ -26,10 +26,16 @@ select is((select count(*) from public.player_settings
 select is((select count(*) from pg_tables where schemaname = 'public' and rowsecurity
   and tablename in ('profiles', 'player_settings', 'race_results')), 3::bigint, 'All three tables have RLS');
 
+update public.profiles set display_name = 'Oscar Berg' where user_id = '00000000-0000-0000-0000-000000000002';
+
 set local role anon;
 select throws_ok('select * from public.profiles', '42501', null, 'Guests cannot read profiles');
 select throws_ok('select * from public.player_settings', '42501', null, 'Guests cannot read settings');
 select throws_ok('select * from public.race_results', '42501', null, 'Guests cannot read results');
+select throws_ok($$ select public.save_player_profile(auth.uid(), null) $$,
+  '42501', null, 'Guests cannot save profiles');
+select throws_ok($$ select public.save_player_settings(auth.uid(), true, 'keyboard') $$,
+  '42501', null, 'Guests cannot save settings');
 reset role;
 
 set local role authenticated;
@@ -40,19 +46,29 @@ select results_eq('select user_id from public.profiles',
 select results_eq('select user_id from public.player_settings',
   $$ values ('00000000-0000-0000-0000-000000000001'::uuid) $$, 'Only the owner can read settings');
 select results_eq('select time_ms from public.race_results', 'values (12000)', 'Only the owner can read results');
-update public.profiles set display_name = 'Driver';
-update public.player_settings set sound_enabled = false;
-select results_eq('select display_name from public.profiles',
-  $$ values ('Driver'::text) $$, 'Players can edit their own display name');
-select results_eq('select sound_enabled from public.player_settings',
-  'values (false)', 'Players can edit their own settings');
+select is(public.save_player_profile(auth.uid(), 'Emma Larsson'), 'Emma Larsson', 'Players can save a display name');
+select results_eq($$ select sound_enabled, control_scheme from public.save_player_settings(auth.uid(), false, 'touch') $$,
+  $$ values (false, 'touch'::text) $$, 'Players can save their sound and controls');
+select throws_ok($$ select public.save_player_profile(auth.uid(), repeat('a', 41)) $$,
+  '23514', null, 'Names longer than forty characters are rejected');
+select throws_ok($$ select public.save_player_profile(auth.uid(), E'Emma\tLarsson') $$,
+  '23514', null, 'Control characters in a name are rejected');
+select throws_ok($$ select public.save_player_settings(auth.uid(), true, 'invalid') $$,
+  '23514', null, 'Invalid controls are rejected');
 
-update public.profiles set display_name = 'Other driver' where user_id = '00000000-0000-0000-0000-000000000002';
-update public.player_settings set sound_enabled = false where user_id = '00000000-0000-0000-0000-000000000002';
-select throws_ok('insert into public.profiles (user_id) values (auth.uid())',
-  '42501', null, 'Players cannot create profiles directly');
-select throws_ok('insert into public.player_settings (user_id) values (auth.uid())',
-  '42501', null, 'Players cannot create settings directly');
+select is_empty($$ update public.profiles set display_name = 'Other driver'
+  where user_id = '00000000-0000-0000-0000-000000000002' returning user_id $$, 'Players cannot update other profiles');
+select is_empty($$ update public.player_settings set sound_enabled = false
+  where user_id = '00000000-0000-0000-0000-000000000002' returning user_id $$, 'Players cannot update other settings');
+select throws_ok($$ select public.save_player_profile('00000000-0000-0000-0000-000000000002', null) $$,
+  '42501', null, 'Players cannot clear another account’s display name');
+select throws_ok($$ select public.save_player_settings('00000000-0000-0000-0000-000000000002', true, 'keyboard') $$,
+  '42501', null, 'Players cannot reset another account’s settings');
+select is(public.save_player_profile(auth.uid(), null), null, 'Players can clear their name');
+select results_eq($$ select sound_enabled, control_scheme from public.save_player_settings(auth.uid(), true, 'keyboard') $$,
+  $$ values (true, 'keyboard'::text) $$, 'Players can restore default controls and sound');
+select is((select count(*) from public.race_results), 1::bigint, 'Resetting preferences keeps the race history');
+
 select throws_ok('delete from public.profiles', '42501', null, 'Players cannot delete profiles directly');
 select throws_ok('delete from public.player_settings', '42501', null, 'Players cannot delete settings directly');
 select throws_ok('update public.profiles set user_id = user_id', '42501', null, 'Profile ownership is protected');
@@ -64,8 +80,29 @@ select throws_ok('delete from public.race_results', '42501', null, 'Players cann
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002","session_id":"00000000-0000-0000-0000-000000000022"}';
 select results_eq('select time_ms from public.race_results', 'values (15000)', 'The second player sees their result');
-select results_eq('select display_name from public.profiles', 'values (null::text)', 'The second player kept their profile');
+select results_eq('select display_name from public.profiles', $$ values ('Oscar Berg'::text) $$, 'The second player kept their profile');
 select results_eq('select sound_enabled from public.player_settings', 'values (true)', 'The second player kept their settings');
+reset role;
+
+-- Reproduce a legacy account with missing rows inside this transaction.
+delete from public.profiles where user_id = '00000000-0000-0000-0000-000000000001';
+delete from public.player_settings where user_id = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select throws_ok($$ select public.save_player_profile('00000000-0000-0000-0000-000000000001', 'Emma Larsson') $$,
+  '42501', null, 'Players cannot recreate someone else’s profile');
+select throws_ok($$ select public.save_player_settings('00000000-0000-0000-0000-000000000001', false, 'mouse') $$,
+  '42501', null, 'Players cannot recreate someone else’s settings');
+
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","session_id":"00000000-0000-0000-0000-000000000011","is_anonymous":true}';
+select throws_ok($$ select public.save_player_profile(auth.uid(), 'Emma Larsson') $$,
+  '42501', null, 'Anonymous Auth sessions cannot create a profile');
+select throws_ok($$ select public.save_player_settings(auth.uid(), false, 'mouse') $$,
+  '42501', null, 'Anonymous Auth sessions cannot create settings');
+
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","session_id":"00000000-0000-0000-0000-000000000011"}';
+select is(public.save_player_profile(auth.uid(), 'Emma Larsson'), 'Emma Larsson', 'Players can recover a missing profile');
+select results_eq($$ select sound_enabled, control_scheme from public.save_player_settings(auth.uid(), false, 'mouse') $$,
+  $$ values (false, 'mouse'::text) $$, 'Players can recover missing settings');
 reset role;
 
 delete from auth.users where id = '00000000-0000-0000-0000-000000000001';

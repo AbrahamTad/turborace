@@ -21,7 +21,7 @@ export function AccountMenu({ session, name, role, trigger, onOpen, onRefresh }:
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const identity = name || session?.user.email || 'Account'
+  const identity = session ? name?.trim() || 'Unnamed player' : 'Account'
   const initials = [...identity.trim()][0]?.toLocaleUpperCase() ?? 'T'
 
   useEffect(() => {
