@@ -5,6 +5,7 @@
   background: #0b1020;
   font-synthesis: none;
   --page-gutter: clamp(0.75rem, 3vw, 2rem);
+  --control-border: #8394b2;
 }
 
 * {
@@ -21,6 +22,28 @@ body {
   width: min(100%, 70rem);
   margin-inline: auto;
   padding: clamp(0.75rem, 2vw, 2rem) var(--page-gutter) 2rem;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 2;
+  inset: 0.75rem auto auto var(--page-gutter);
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  background: #10182d;
+  color: #f3f7ff;
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.skip-link:focus-visible,
+#main-content:focus-visible,
+#race-screen-title:focus-visible,
+.race-screen__save p:focus-visible {
+  outline: 2px solid #62d8ff;
+  outline-offset: 3px;
 }
 
 .game-brand {
@@ -377,7 +400,7 @@ body {
   color: #ffd28b;
 }
 
-@media (max-width: 35rem) and (orientation: portrait), (max-width: 30rem) {
+@media (max-width: 40rem) {
   .race-hud {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -397,6 +420,16 @@ body {
 
   .race-hud dt {
     letter-spacing: 0.03em;
+  }
+}
+
+@media (max-width: 24rem) {
+  .race-toolbar {
+    flex-direction: column;
+  }
+
+  .race-toolbar > .race-button {
+    align-self: flex-end;
   }
 }
 
@@ -494,20 +527,6 @@ body {
   font-size: 0.875rem;
 }
 
-.driving-controls__touch {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .driving-controls__key {
-    display: none;
-  }
-
-  .driving-controls__touch {
-    display: inline;
-  }
-}
-
 @media (orientation: landscape) and (min-width: 32rem) and (max-height: 38rem) {
   .page {
     padding-top: 0.5rem;
@@ -579,7 +598,7 @@ body {
 .race-button {
   min-height: 3rem;
   padding: 0.55rem 1rem;
-  border: 1px solid #596a92;
+  border: 1px solid var(--control-border);
   border-radius: 0.625rem;
   background: #141c34;
   color: inherit;

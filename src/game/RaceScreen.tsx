@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useRef, type Ref } from 'react'
 import { useGameStore, type RacePhase } from '../gameStore'
 import { OPPONENTS, PLAYER_CAR_FILE } from './race'
 import { formatTime, PLACES } from './RaceHud'
@@ -6,6 +6,7 @@ import { formatTime, PLACES } from './RaceHud'
 interface RaceScreenProps {
   phase: Exclude<RacePhase, 'running'>
   actionRef: Ref<HTMLButtonElement>
+  resultRef: Ref<HTMLHeadingElement>
   playerName?: string | null
   saveStatus?: 'saving' | 'saved' | 'failed'
   onRetry: () => void
@@ -18,7 +19,8 @@ const saveMessages = {
   failed: 'Some race results could not be saved.',
 }
 
-export function RaceScreen({ phase, actionRef, playerName, saveStatus, onRetry }: RaceScreenProps) {
+export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus, onRetry }: RaceScreenProps) {
+  const saveMessage = useRef<HTMLParagraphElement>(null)
   const raceMs = useGameStore(state => state.telemetry.raceMs)
   const standings = useGameStore(state => state.standings)
   const restartRace = useGameStore(state => state.restartRace)
@@ -32,12 +34,12 @@ export function RaceScreen({ phase, actionRef, playerName, saveStatus, onRetry }
   return (
     <section className={`race-screen race-screen--${phase}`} aria-labelledby="race-screen-title">
       <header className="race-screen__intro">
-        <h2 id="race-screen-title">{title}</h2>
+        <h2 id="race-screen-title" ref={finished ? resultRef : undefined} tabIndex={finished ? -1 : undefined}>{title}</h2>
         {phase === 'menu' && <p>1 lap · {OPPONENTS.length + 1} drivers</p>}
         {phase === 'paused' && <p>Lap 1 · Race time {formatTime(raceMs)}</p>}
         {finished && (
           <dl className="race-screen__stats">
-            <div><dt>Finish position</dt><dd>{PLACES[position]} <small>/ {standings.length}</small></dd></div>
+            <div><dt>Finish position</dt><dd>{PLACES[position]} <small>of {standings.length}</small></dd></div>
             <div><dt>Race time</dt><dd>{formatTime(Math.round(raceMs), 3)}</dd></div>
           </dl>
         )}
@@ -53,7 +55,9 @@ export function RaceScreen({ phase, actionRef, playerName, saveStatus, onRetry }
                 <li key={racer} className={racer === 0 ? 'race-screen__player' : undefined}>
                   <span className="race-screen__place">{PLACES[index]}</span>
                   <img src={assets + (opponent?.image ?? PLAYER_CAR_FILE)} alt="" />
-                  <span className="race-screen__driver">{opponent?.name ?? driver}</span>
+                  <span className="race-screen__driver">{opponent?.name ?? driver}
+                    {racer === 0 && <small> (you)</small>}
+                  </span>
                   <span className="race-screen__crossing">{crossedLine ? 'Finished' : 'Racing'}</span>
                 </li>
               )
@@ -76,8 +80,15 @@ export function RaceScreen({ phase, actionRef, playerName, saveStatus, onRetry }
         </div>
         {phase !== 'paused' && (finished || saveStatus) && (
           <div className="race-screen__save">
-            <p role="status">{saveStatus ? saveMessages[saveStatus] : 'Guest race · No result saved.'}</p>
-            {saveStatus === 'failed' && <button className="race-button" type="button" onClick={onRetry}>Retry saving</button>}
+            <p ref={saveMessage} role="status" tabIndex={-1}>
+              {saveStatus ? saveMessages[saveStatus] : 'Guest race · No result saved.'}
+            </p>
+            {saveStatus === 'failed' && (
+              <button className="race-button" type="button" onClick={() => {
+                saveMessage.current?.focus()
+                onRetry()
+              }}>Retry saving</button>
+            )}
           </div>
         )}
       </div>

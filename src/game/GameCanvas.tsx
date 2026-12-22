@@ -12,10 +12,12 @@ import { useRaceResultSaving } from './useRaceResultSaving'
 export function GameCanvas({ playerName }: { playerName?: string | null }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
+  const resultRef = useRef<HTMLHeadingElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [heldControls] = useState(() => new Set<DrivingAction>())
   const { status: saveStatus, revision, retry } = useRaceResultSaving()
   const phase = useGameStore((state) => state.phase)
+  const previousPhase = useRef(phase)
   const controlScheme = useGameStore(state => state.playerSettings?.control_scheme ?? 'keyboard')
   const setPhase = useGameStore((state) => state.setPhase)
 
@@ -79,9 +81,12 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
   }, [heldControls])
 
   useEffect(() => {
-    if (status !== 'ready') return
-    // Focus the main action after each screen change.
-    if (!document.activeElement?.closest('.account')) actionRef.current?.focus({ preventScroll: true })
+    const changed = previousPhase.current !== phase
+    previousPhase.current = phase
+    if (status !== 'ready' || !changed || document.activeElement?.closest('.account')) return
+    // Let players read the outcome before moving on to the replay button.
+    const target = phase === 'finished' ? resultRef.current : actionRef.current
+    target?.focus()
   }, [status, phase])
 
   useEffect(() => {
@@ -127,21 +132,17 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
       </div>
       {racing && (
         <p className="driving-controls">
-          {controlScheme === 'keyboard' ? (
-            <>
-              <span className="driving-controls__touch">Press and hold the on-screen arrows, Gas or Brake.</span>
-              <span className="driving-controls__key"><kbd>↑</kbd> Accelerate</span>
-              <span className="driving-controls__key"><kbd>↓</kbd> Brake</span>
-              <span className="driving-controls__key"><kbd>←</kbd> Steer left</span>
-              <span className="driving-controls__key"><kbd>→</kbd> Steer right</span>
-            </>
-          ) : (
-            <span>Press and hold the on-screen arrows, Gas or Brake.</span>
-          )}
-          <span className="driving-controls__key"><kbd>Esc</kbd> Pause</span>
+          <span>{controlScheme === 'keyboard' ? 'Hold the arrow keys or on-screen buttons to drive.'
+            : 'Press and hold the on-screen buttons to drive.'}</span>
+          <span><kbd><span aria-hidden="true">↑</span><span className="sr-only">Up arrow</span></kbd> Accelerate</span>
+          <span><kbd><span aria-hidden="true">↓</span><span className="sr-only">Down arrow</span></kbd> Brake</span>
+          <span><kbd><span aria-hidden="true">←</span><span className="sr-only">Left arrow</span></kbd> Steer left</span>
+          <span><kbd><span aria-hidden="true">→</span><span className="sr-only">Right arrow</span></kbd> Steer right</span>
+          <span><kbd>Esc</kbd> Pause</span>
         </p>
       )}
-      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry} />}
+      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef}
+        resultRef={resultRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry} />}
       {status === 'ready' && (phase === 'menu' || phase === 'finished') && (
         <Leaderboard revision={revision} playerName={playerName} />
       )}

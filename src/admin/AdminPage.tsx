@@ -4,7 +4,10 @@ import { supabase } from '../auth/supabase'
 import { PlayerManagement } from './PlayerManagement'
 import './admin.css'
 
-export function AdminPage({ account, onLogin }: { account: ReturnType<typeof useAccount>; onLogin: () => void }) {
+export function AdminPage({ account, onLogin }: {
+  account: ReturnType<typeof useAccount>
+  onLogin: (opener: HTMLButtonElement) => void
+}) {
   const { session, role, accessError, refreshAccess } = account
 
   return (
@@ -20,7 +23,8 @@ export function AdminPage({ account, onLogin }: { account: ReturnType<typeof use
       ) : !session ? (
         <div className="admin__panel">
           <p>Sign in with an Admin or Owner account.</p>
-          <button className="race-button race-button--primary" type="button" onClick={onLogin}>Log In</button>
+          <button className="race-button race-button--primary" type="button"
+            onClick={event => onLogin(event.currentTarget)}>Log In</button>
         </div>
       ) : accessError ? (
         <div className="admin__panel">
