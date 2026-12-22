@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../auth/supabase'
 import { useGameStore } from '../gameStore'
+import { OPPONENTS } from './race'
 import { formatTime } from './RaceHud'
 
 interface RankedTime {
@@ -18,9 +19,13 @@ const raceDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 
 export function Leaderboard({ revision, playerName }: { revision: number; playerName?: string | null }) {
   const userId = useGameStore(state => state.session?.user.is_anonymous ? undefined : state.session?.user.id)
+  const winner = useGameStore(state => state.phase === 'finished' ? state.standings[0] : undefined)
   const [ranked, setRanked] = useState<RankedTime[] | 'error'>()
   const [personal, setPersonal] = useState<{ userId: string; times: PersonalTimes | 'error' }>()
   const ownTimes = personal?.userId === userId ? personal?.times : undefined
+  const winnerName = winner?.finished
+    ? OPPONENTS[winner.racer - 1]?.name ?? (playerName?.trim() || (userId ? 'Player' : 'Guest'))
+    : undefined
 
   useEffect(() => {
     if (!supabase) return
@@ -55,7 +60,8 @@ export function Leaderboard({ revision, playerName }: { revision: number; player
     <section className="leaderboard" aria-labelledby="leaderboard-title">
       <header className="leaderboard__intro">
         <h2 id="leaderboard-title">Leaderboard</h2>
-        <p>Top 10 runs by fastest time. For ties, the result saved first ranks higher.</p>
+        {winnerName && <p><strong>{winnerName}</strong> won the latest race.</p>}
+        <p>Top 10 drivers by personal best. For ties, the result saved first ranks higher.</p>
       </header>
       <div className="leaderboard__grid">
         <div className="leaderboard__panel">
@@ -63,7 +69,7 @@ export function Leaderboard({ revision, playerName }: { revision: number; player
             ? <p role="status">Could not load the leaderboard.</p> : !ranked
               ? <p role="status">Loading leaderboard…</p> : ranked.length === 0
                 ? <p>No race times have been saved yet.</p> : (
-                  <table aria-label="Top race times">
+                  <table aria-label="Top drivers by personal best">
                     <thead><tr><th scope="col">Rank</th><th scope="col">Driver</th><th scope="col">Time</th></tr></thead>
                     <tbody>
                       {ranked.map(result => (
