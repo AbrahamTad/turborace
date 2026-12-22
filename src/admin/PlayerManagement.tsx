@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { roleLabels } from '../auth/useAccount'
 import {
   changeRole, isAccessDenied, listActivity, listPlayers, managePlayer, playersPerPage,
@@ -44,7 +44,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
   const requiredText = action === 'restrict' || action === 'unrestrict' ? undefined : confirmationText[action]
   const allowed = !requiredText || confirmation === requiredText
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
     cancel.current?.focus()
@@ -175,6 +175,15 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const focusAfterAction = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    const target = focusAfterAction.current
+    if (selection || !target) return
+    focusAfterAction.current = null
+    if (target.isConnected) target.focus()
+    else heading.current?.focus()
+  }, [selection])
 
   useEffect(() => {
     const request = new AbortController()
@@ -198,8 +207,8 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
   }
 
   async function applyAction(request: Moderation, confirmation: string) {
+    focusAfterAction.current = heading.current
     setSelection(null)
-    requestAnimationFrame(() => heading.current?.focus())
     setBusy(true)
     setMessage('')
     setActionError('')
@@ -221,6 +230,11 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
     } finally {
       setBusy(false)
     }
+  }
+
+  function confirmAction(opener: HTMLButtonElement, action: Moderation) {
+    focusAfterAction.current = opener
+    setSelection(action)
   }
 
   return (
@@ -295,18 +309,20 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
                 {canManage && <div className="admin__actions">
                   {canChangeRole && (
                     <button type="button" disabled={busy}
-                      onClick={() => setSelection({ player, action: 'change_role', nextRole })}>
+                      onClick={event => confirmAction(event.currentTarget, { player, action: 'change_role', nextRole })}>
                       {nextRole === 'admin' ? 'Promote to Admin' : 'Demote to Player'}
                     </button>
                   )}
-                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: statusAction })}>
+                  <button type="button" disabled={busy}
+                    onClick={event => confirmAction(event.currentTarget, { player, action: statusAction })}>
                     {actionLabels[statusAction]}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: 'clear_results' })}>
+                  <button type="button" disabled={busy}
+                    onClick={event => confirmAction(event.currentTarget, { player, action: 'clear_results' })}>
                     {actionLabels.clear_results}
                   </button>
                   <button type="button" className="admin__danger" disabled={busy}
-                    onClick={() => setSelection({ player, action: 'delete' })}>{actionLabels.delete}</button>
+                    onClick={event => confirmAction(event.currentTarget, { player, action: 'delete' })}>{actionLabels.delete}</button>
                 </div>}
               </details>
             </li>
