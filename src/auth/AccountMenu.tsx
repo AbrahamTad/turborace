@@ -70,13 +70,14 @@ export function AccountMenu({ session, name, role, trigger, onOpen, onRefresh }:
         }
       }}>
       <button ref={trigger} className="account-menu__trigger" type="button" aria-expanded={open}
-        aria-controls="account-navigation" aria-label="Account options" disabled={session === undefined}
+        aria-controls="account-navigation" disabled={session === undefined}
         onClick={() => {
           if (!open && session) onRefresh()
           setOpen(!open)
         }}>
         <span className="account-menu__avatar" aria-hidden="true">{session ? initials : '○'}</span>
         <span className="account-menu__identity">{identity}</span>
+        <span className="sr-only">{session ? ', account options' : ' options'}</span>
         <span aria-hidden="true">⌄</span>
       </button>
       <nav className="account-menu__dropdown" id="account-navigation" aria-label="Account" hidden={!open}>

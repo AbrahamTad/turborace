@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, email, is_anonymous) values
   ('10000000-0000-0000-0000-000000000001', 'lina.sjoberg@example.test', false),
@@ -52,23 +52,31 @@ select throws_ok('delete from public.race_results', '42501', null, 'Other player
 select throws_ok($$ select public.save_race_result('10000000-0000-0000-0000-000000000101',
   '10000000-0000-0000-0000-000000000002', 20000, 1) $$, 'PT409', null, 'Other players cannot reuse a submitted race ID');
 select public.save_race_result('10000000-0000-0000-0000-000000000102', auth.uid(), 20000, 1);
-select public.save_race_result('10000000-0000-0000-0000-000000000104', auth.uid(), 18000, 1);
+select public.save_race_result('10000000-0000-0000-0000-000000000104', auth.uid(), 20000, 1);
 reset role;
 
--- These two 20s runs occur in one transaction. Explicit timestamps assert
--- the chronological tie break, and the next check covers ties on timestamp.
+-- These runs share a finishing time. Give Felix's best result an earlier
+-- timestamp to verify the chronological tie break before testing UUID order.
 update public.race_results set created_at = now() - interval '1 second'
   where id = '10000000-0000-0000-0000-000000000102';
 set local role anon;
 select results_eq('select * from public.race_leaderboard()',
-  $$ values (1, 'Player'::text, 18000), (2, 'Player'::text, 20000), (3, 'Lina Sjöberg'::text, 20000) $$,
-  'Public rankings expose only position, display name and time, and put earlier saves first in a tie');
+  $$ values (1, 'Player'::text, 20000), (2, 'Lina Sjöberg'::text, 20000) $$,
+  'Public rankings show one row per account and put earlier saves first in a tie');
 reset role;
 update public.race_results set created_at = now();
 set local role anon;
 select results_eq('select * from public.race_leaderboard()',
-  $$ values (1, 'Player'::text, 18000), (2, 'Lina Sjöberg'::text, 20000), (3, 'Player'::text, 20000) $$,
+  $$ values (1, 'Lina Sjöberg'::text, 20000), (2, 'Player'::text, 20000) $$,
   'Result UUID breaks ties on both time and timestamp');
+reset role;
+
+update public.race_results set time_ms = 18000
+  where id = '10000000-0000-0000-0000-000000000104';
+set local role anon;
+select results_eq('select * from public.race_leaderboard()',
+  $$ values (1, 'Player'::text, 18000), (2, 'Lina Sjöberg'::text, 20000) $$,
+  'Public rankings use each account''s fastest run');
 reset role;
 
 delete from public.race_results where id = '10000000-0000-0000-0000-000000000101';

@@ -49,7 +49,7 @@ Sign in before starting a race to save its finishing time. Phaser submits a resu
 
 A Supabase database function verifies an active account session, assigns the result to that account, checks the submission, and processes each race UUID once. A pending result can be retried after a network error or a reload in the same browser tab. Personal best and the five most recent results use owner-only row-level security. Existing Admin and Owner moderation rules still apply.
 
-The public leaderboard shows the top 10 saved runs, including multiple runs from the same account. Runs rank by lowest time in milliseconds, then earliest database timestamp, then result UUID in ascending order for deterministic ties. Only rank, current display name (or “Player”), and finishing time are public. Use a display name you are comfortable showing publicly.
+After a race, the leaderboard names the winner, including computer-controlled drivers. The public rankings show the top 10 accounts by their fastest saved run. Runs rank by lowest time in milliseconds, then earliest database timestamp, then result UUID in ascending order for deterministic ties. Only rank, current display name (or “Player”), and finishing time are public. Use a display name you are comfortable showing publicly.
 
 The server enforces account ownership and rejects malformed submissions and times below 14 seconds. The browser simulates the race and measures its time, so a modified client can fabricate a plausible submission. The leaderboard is suitable for casual play.
 

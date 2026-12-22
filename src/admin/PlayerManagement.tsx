@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { roleLabels } from '../auth/useAccount'
 import {
   changeRole, isAccessDenied, listActivity, listPlayers, managePlayer, playersPerPage,
@@ -44,7 +44,7 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
   const requiredText = action === 'restrict' || action === 'unrestrict' ? undefined : confirmationText[action]
   const allowed = !requiredText || confirmation === requiredText
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
     cancel.current?.focus()
@@ -52,23 +52,26 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
   }, [])
 
   return (
-    <dialog ref={dialog} className="admin__dialog" aria-labelledby="confirm-title" onCancel={event => {
-      event.preventDefault()
-      onCancel()
-    }}>
+    <dialog ref={dialog} className="admin__dialog" aria-labelledby="confirm-title"
+      aria-describedby="confirm-description" onCancel={event => {
+        event.preventDefault()
+        onCancel()
+      }}>
       <form onSubmit={event => {
         event.preventDefault()
         if (allowed) onConfirm(confirmation)
       }}>
         <h2 id="confirm-title">{actionLabels[action]}?</h2>
-        <p><strong>{playerName(player)}</strong><br />{player.email ?? player.user_id}</p>
-        {selection.action === 'change_role' && (
-          <p>Change from {roleLabels[player.role]} to {roleLabels[selection.nextRole]}.</p>
-        )}
-        {action === 'delete' && <p>This permanently deletes the account, profile, settings and race results.</p>}
-        {action === 'clear_results' && <p>This permanently deletes the account’s recorded race results.</p>}
-        {action === 'restrict' && <p>This signs the player out and blocks account access.</p>}
-        {action === 'unrestrict' && <p>This lets the player sign in again.</p>}
+        <div id="confirm-description">
+          <p><strong>{playerName(player)}</strong><br />{player.email ?? player.user_id}</p>
+          {selection.action === 'change_role' && (
+            <p>Change from {roleLabels[player.role]} to {roleLabels[selection.nextRole]}.</p>
+          )}
+          {action === 'delete' && <p>This permanently deletes the account, profile, settings and race results.</p>}
+          {action === 'clear_results' && <p>This permanently deletes the account’s recorded race results.</p>}
+          {action === 'restrict' && <p>This signs the player out and blocks account access.</p>}
+          {action === 'unrestrict' && <p>This lets the player sign in again.</p>}
+        </div>
         {requiredText && <label>
           Type {requiredText} to confirm
           <input value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" required />
@@ -83,14 +86,19 @@ function ConfirmAction({ selection, onCancel, onConfirm }: {
   )
 }
 
-function Pagination({ page, hasNext, onPage }: { page: number; hasNext: boolean; onPage: (page: number) => void }) {
+function Pagination({ label, page, hasNext, onPage }: {
+  label: string
+  page: number
+  hasNext: boolean
+  onPage: (page: number) => void
+}) {
   if (!page && !hasNext) return null
   return (
-    <div className="admin__actions admin__pages">
+    <nav className="admin__actions admin__pages" aria-label={label}>
       <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
       <span>Page {page + 1}</span>
       <button type="button" disabled={!hasNext} onClick={() => onPage(page + 1)}>Next</button>
-    </div>
+    </nav>
   )
 }
 
@@ -102,6 +110,7 @@ function AdminActivity({ client, token, revision, onAccessDenied }: {
   const [entries, setEntries] = useState<ActivityEntry[] | null>(null)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
+  const summary = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -118,14 +127,15 @@ function AdminActivity({ client, token, revision, onAccessDenied }: {
   const activityLabels = { ...actionLabels, promote: 'Promoted', demote: 'Demoted' }
   return (
     <details className="admin__panel admin__activity" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Admin activity</summary>
+      <summary ref={summary}>Admin activity</summary>
       {error ? <p role="alert">Could not load activity. <button type="button" onClick={() => {
+        summary.current?.focus()
         setError(false)
         setRetry(value => value + 1)
       }}>Try again</button></p> : !entries ? <p role="status">Loading activity…</p> : (
         <>
-          {!entries.length && <p>No activity on this page.</p>}
-          <ul className="admin__activity-list">
+          {!entries.length && <p role="status">No activity on this page.</p>}
+          <ul className="admin__activity-list" role="list">
             {entries.slice(0, playersPerPage).map(entry => (
               <li key={entry.id}>
                 <strong>{activityLabels[entry.action]}</strong>
@@ -138,7 +148,8 @@ function AdminActivity({ client, token, revision, onAccessDenied }: {
               </li>
             ))}
           </ul>
-          <Pagination page={page} hasNext={entries.length > playersPerPage} onPage={next => {
+          <Pagination label="Activity pages" page={page} hasNext={entries.length > playersPerPage} onPage={next => {
+            summary.current?.focus()
             setEntries(null)
             setPage(next)
           }} />
@@ -164,6 +175,15 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const focusAfterAction = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    const target = focusAfterAction.current
+    if (selection || !target) return
+    focusAfterAction.current = null
+    if (target.isConnected) target.focus()
+    else heading.current?.focus()
+  }, [selection])
 
   useEffect(() => {
     const request = new AbortController()
@@ -187,6 +207,7 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
   }
 
   async function applyAction(request: Moderation, confirmation: string) {
+    focusAfterAction.current = heading.current
     setSelection(null)
     setBusy(true)
     setMessage('')
@@ -203,13 +224,17 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
         setMessage(actionMessages[action])
       }
       setResults(null)
-      requestAnimationFrame(() => heading.current?.focus())
       setRevision(value => value + 1)
     } catch {
       setActionError('Could not update the account. Reload the list before trying again.')
     } finally {
       setBusy(false)
     }
+  }
+
+  function confirmAction(opener: HTMLButtonElement, action: Moderation) {
+    focusAfterAction.current = opener
+    setSelection(action)
   }
 
   return (
@@ -241,17 +266,22 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
       {actionError && <p className="admin__message admin__message--error" role="alert">{actionError}</p>}
       {loadError ? (
         <p role="alert">{loadError} <button type="button" onClick={() => {
+          heading.current?.focus()
           setLoadError('')
           setRevision(previous => previous + 1)
         }}>Try again</button></p>
       ) : !results && <p role="status">Loading accounts…</p>}
-      {results?.length === 0 && <p>No accounts found on this page.</p>}
-      <ul className="admin__list">
+      <p className={results?.length === 0 ? undefined : 'sr-only'} role="status">
+        {results && (results.length ? `Showing page ${filter.page + 1}, ${Math.min(results.length, playersPerPage)} accounts.`
+          : 'No accounts found on this page.')}
+      </p>
+      <ul className="admin__list" role="list">
         {results?.slice(0, playersPerPage).map(player => {
           const canManage = player.user_id !== userId && player.role !== 'owner'
             && (role === 'owner' || player.role === 'player')
           const canChangeRole = canManage && role === 'owner'
             && (player.role === 'admin' || (player.email_verified && !player.restricted))
+          const nextRole = player.role === 'admin' ? 'player' : 'admin'
           const statusAction = player.restricted ? 'unrestrict' : 'restrict'
 
           return (
@@ -277,33 +307,30 @@ export function PlayerManagement({ client, userId, token, role, onAccessDenied }
                   <div><dt>User ID</dt><dd>{player.user_id}</dd></div>
                 </dl>
                 {canManage && <div className="admin__actions">
-                  {canChangeRole && <label className="admin__role-select">
-                    Change role
-                    <select value={player.role} disabled={busy} onChange={event => {
-                      const nextRole = event.target.value
-                      if (nextRole === 'admin' || nextRole === 'player') {
-                        setSelection({ player, action: 'change_role', nextRole })
-                      }
-                    }}>
-                      <option value="player">Player</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  </label>}
-                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: statusAction })}>
+                  {canChangeRole && (
+                    <button type="button" disabled={busy}
+                      onClick={event => confirmAction(event.currentTarget, { player, action: 'change_role', nextRole })}>
+                      {nextRole === 'admin' ? 'Promote to Admin' : 'Demote to Player'}
+                    </button>
+                  )}
+                  <button type="button" disabled={busy}
+                    onClick={event => confirmAction(event.currentTarget, { player, action: statusAction })}>
                     {actionLabels[statusAction]}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setSelection({ player, action: 'clear_results' })}>
+                  <button type="button" disabled={busy}
+                    onClick={event => confirmAction(event.currentTarget, { player, action: 'clear_results' })}>
                     {actionLabels.clear_results}
                   </button>
                   <button type="button" className="admin__danger" disabled={busy}
-                    onClick={() => setSelection({ player, action: 'delete' })}>{actionLabels.delete}</button>
+                    onClick={event => confirmAction(event.currentTarget, { player, action: 'delete' })}>{actionLabels.delete}</button>
                 </div>}
               </details>
             </li>
           )
         })}
       </ul>
-      {results && <Pagination page={filter.page} hasNext={results.length > playersPerPage} onPage={page => {
+      {results && <Pagination label="Account pages" page={filter.page} hasNext={results.length > playersPerPage} onPage={page => {
+        heading.current?.focus()
         setResults(null)
         setFilter({ ...filter, page })
       }} />}

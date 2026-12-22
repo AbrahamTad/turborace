@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { defaultPlayerSettings, useGameStore, type PlayerSettings } from '../gameStore'
 import type { AccountView } from './AccountMenu'
@@ -65,11 +65,13 @@ function AuthForm({ view, onView, onClose, client, busy, setBusy }: Pick<Props, 
       <label>Email <input name="email" type="email" autoComplete="email" required autoFocus /></label>
       <label>Password <input name="password" type="password" required
         minLength={view === 'register' ? 8 : undefined}
+        aria-describedby={view === 'register' ? 'password-help' : undefined}
         autoComplete={view === 'register' ? 'new-password' : 'current-password'} /></label>
+      {view === 'register' && <p id="password-help" className="account-form__identity">Use at least 8 characters.</p>}
       <div className="account-form__actions">
-        <button className="race-button race-button--primary" type="submit" disabled={busy}>{titles[view]}</button>
-        <button className="race-button" type="button" disabled={busy}
-          onClick={() => onView(view === 'login' ? 'register' : 'login')}>
+        <button className="race-button race-button--primary" type="submit" aria-disabled={busy}>{titles[view]}</button>
+        <button className="race-button" type="button" aria-disabled={busy}
+          onClick={() => { if (!busy) onView(view === 'login' ? 'register' : 'login') }}>
           {view === 'login' ? 'Create Account' : 'Back to Log In'}
         </button>
       </div>
@@ -93,6 +95,12 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
   const [scheme, setScheme] = useState<string>(settings.control_scheme)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
+  const invalidName = error === nameError
+
+  useEffect(() => {
+    if (invalidName) nameInput.current?.focus()
+  }, [invalidName])
 
   async function save(reset: boolean) {
     if (busy) return
@@ -103,6 +111,7 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
 
     if (view === 'profile' && nextName && ([...nextName].length > 40 || /\p{Cc}/u.test(displayName))) {
       setError(nameError)
+      if (invalidName) nameInput.current?.focus()
       return
     }
     if (view === 'settings' && controls !== 'keyboard' && controls !== 'mouse' && controls !== 'touch') {
@@ -155,8 +164,13 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
         <>
           <p className="account-form__identity">{user.email}</p>
           <label>Display name
-            <input name="name" autoComplete="nickname" autoFocus value={displayName} disabled={busy}
-              aria-describedby="display-name-help" onChange={event => setDisplayName(event.target.value)} />
+            <input ref={nameInput} name="name" autoComplete="nickname" autoFocus value={displayName} readOnly={busy}
+              aria-invalid={invalidName || undefined}
+              aria-describedby={invalidName ? 'display-name-help account-save-error' : 'display-name-help'}
+              onChange={event => {
+                setDisplayName(event.target.value)
+                if (invalidName) setError('')
+              }} />
           </label>
           <p id="display-name-help" className="account-form__identity">Up to 40 characters. Shown on the public leaderboard.</p>
         </>
@@ -176,13 +190,13 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
         </>
       )}
       <div className="account-form__actions">
-        <button className="race-button race-button--primary" type="submit" disabled={busy}>Save changes</button>
-        <button className="race-button" type="button" disabled={busy} onClick={() => void save(true)}>
+        <button className="race-button race-button--primary" type="submit" aria-disabled={busy}>Save changes</button>
+        <button className="race-button" type="button" aria-disabled={busy} onClick={() => void save(true)}>
           {view === 'profile' ? 'Clear display name' : 'Reset to defaults'}
         </button>
       </div>
       {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p id="account-save-error" role="alert">{error}</p>}
     </form>
   )
 }
@@ -196,7 +210,7 @@ export function AccountDialog(props: Props) {
   const settings = useGameStore(state => state.playerSettings)
   const isAuth = view === 'login' || view === 'register'
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
     element?.querySelector<HTMLInputElement>('.account-form input')?.focus()
@@ -213,7 +227,7 @@ export function AccountDialog(props: Props) {
       <div className="account-dialog__heading">
         <h2 id="account-dialog-title">{titles[view]}</h2>
         <button type="button" className="account-dialog__close" aria-label="Close account window"
-          disabled={busy} onClick={props.onClose}>×</button>
+          aria-disabled={busy} onClick={() => { if (!busy) props.onClose() }}><span aria-hidden="true">×</span></button>
       </div>
       {!supabase ? <p>Accounts are unavailable. Guest racing is available.</p>
         : isAuth ? (

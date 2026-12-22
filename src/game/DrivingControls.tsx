@@ -9,7 +9,7 @@ const groups = [
   ] },
   { label: 'Pedals', buttons: [
     { action: 'brake', label: 'Brake', text: 'Brake' },
-    { action: 'accelerate', label: 'Accelerate', text: 'Gas' },
+    { action: 'accelerate', label: 'Gas (accelerate)', text: 'Gas' },
   ] },
 ] as const
 
