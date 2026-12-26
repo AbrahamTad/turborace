@@ -35,6 +35,13 @@ jobs:
           VITE_SUPABASE_SECRET_KEY: turborace-unused-ci-marker
         run: |
           npm run build
+          node --input-type=module <<'JS'
+          import { resolveConfig } from 'vite'
+          const { env } = await resolveConfig({}, 'build', 'production', 'production')
+          if (Object.hasOwn(env, 'VITE_SUPABASE_SECRET_KEY')) {
+            throw new Error('Vite exposed an extra Supabase environment variable.')
+          }
+          JS
           if grep -rqF "$VITE_SUPABASE_SECRET_KEY" dist; then
             echo "::error::An extra Supabase environment variable reached the build."
             exit 1
