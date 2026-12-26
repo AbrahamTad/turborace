@@ -104,7 +104,7 @@ export class RacingScene extends Phaser.Scene {
 
   private createCar() {
     if (this.textures.exists(PLAYER_CAR)) {
-      // Anchor the wheels to the road, above the PNG's transparent padding.
+      // Anchor the wheels to the road, above the image's transparent padding.
       const car = this.add.image(0, 0, PLAYER_CAR).setOrigin(0.5, 0.875)
       return car.setScale(148 / car.width)
     }

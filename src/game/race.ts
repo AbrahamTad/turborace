@@ -58,7 +58,7 @@ export const START: RaceState = {
   laps: 0,
 }
 
-export const PLAYER_CAR_FILE = 'player-car.png'
+export const PLAYER_CAR_FILE = 'player-car.webp'
 
 export const OPPONENTS = [
   { name: 'Orange', image: 'opponent-orange.webp', distance: 0, lane: 0, topSpeed: 43 },

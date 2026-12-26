@@ -44,7 +44,7 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
           </dl>
         )}
       </header>
-      <img className="race-screen__art" src={`${assets}race-menu.png`} alt="" width="1536" height="864" />
+      <img className="race-screen__art" src={`${assets}race-menu.webp`} alt="" width="1536" height="864" />
       {finished && (
         <section className="race-screen__standings" aria-labelledby="race-standings-title">
           <h3 id="race-standings-title">Standings</h3>
