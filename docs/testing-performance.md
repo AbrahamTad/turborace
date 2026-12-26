@@ -93,9 +93,6 @@ Readiness improved in four of five pairs. The median fell 4.6%. The menu image d
 - Mobile input used Chromium touch emulation. The axe scan and focus checks cover the tested states. Screen-reader announcements and physical iOS and Android interaction remain open.
 - The production build still reports the lazy Phaser chunk size warning.
 
-## Short explanation for my teacher
-
-> I automated the driving, lap and account checks, then completed a full race in Chromium. I compared the two production builds under the same simulated network, and smaller images and a smaller Phaser bundle cut the median time until the menu image was ready by about a second. Frame timing varied between runs. I tested database permissions in a disposable Supabase database.
 
 ## Race completion follow-up
 
