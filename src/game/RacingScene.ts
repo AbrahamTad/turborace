@@ -1,31 +1,20 @@
 import Phaser from 'phaser'
 import { useGameStore } from '../gameStore'
-import { CrashEffects } from './crashEffects'
-import {
-  createOpponents, isOffRoad, movePlayer, OPPONENTS, rankRacers, START, START_CLOCK,
-  stepRaceClock, updateFinishOrder, type DrivingAction, type RaceState,
-} from './race'
+import { isOffRoad, rankRacers, type DrivingAction } from './race'
+import { RaceSimulation } from './raceSimulation'
 import {
   createCarShadow, createOpponentView, createScenery, placeCar, PLAYER_CAR, preloadRaceImages, prepareRaceImages,
 } from './raceImages'
 import { CAR_Y, drawBackdrop, drawRoad, playerRoadX, projectRoad, VIEW_HEIGHT } from './road'
 import { createGround, createRoadsideProps, drawRoadside, preloadRoadside } from './roadside'
-import { planOpponents, resolveTraffic } from './traffic'
-
-const CONTACT_MS = 650
 
 // The scene reads input, updates the race state and draws the result.
 export class RacingScene extends Phaser.Scene {
   private readonly onReady: () => void
   private readonly heldControls: ReadonlySet<DrivingAction>
-  private state = START
-  private opponents = createOpponents()
-  private finishOrder: number[] = []
-  private clock = START_CLOCK
+  private race = new RaceSimulation()
   private hudRefreshMs = 0
   private raceVersion = 0
-  private contactMs = 0
-  private readonly crash = new CrashEffects()
   private readonly motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys
   private road!: Phaser.GameObjects.Graphics
@@ -91,13 +80,8 @@ export class RacingScene extends Phaser.Scene {
   }
 
   private resetGrid() {
-    this.state = START
-    this.opponents = createOpponents()
-    this.finishOrder = []
-    this.clock = START_CLOCK
+    this.race = new RaceSimulation()
     this.hudRefreshMs = 0
-    this.contactMs = 0
-    this.crash.reset()
   }
 
   private createCar() {
@@ -120,91 +104,55 @@ export class RacingScene extends Phaser.Scene {
 
   // Read the held controls every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
-    const { raceVersion, phase, collision, setProgress, setTelemetry, finishRace, setCollision } = useGameStore.getState()
-    if (this.raceVersion !== raceVersion) {
-      this.raceVersion = raceVersion
+    const store = useGameStore.getState()
+    if (this.raceVersion !== store.raceVersion) {
+      this.raceVersion = store.raceVersion
       this.resetGrid()
       this.draw()
       return
     }
+    if (store.phase !== 'running') return
 
-    const seconds = delta / 1000
-    // Let the remaining opponents finish while the player's result stays fixed.
-    if (phase === 'finished' && this.finishOrder.length < OPPONENTS.length + 1) {
-      this.crash.advance(delta)
-      this.advanceTraffic(null, seconds)
-    }
-    if (phase !== 'running') return
-
-    const previous = this.state
-    const keys = this.cursors
-    const held = this.heldControls
-    const accelerate = held.has('accelerate') || !!keys?.up.isDown
-
-    this.contactMs = Math.max(0, this.contactMs - delta)
-    this.crash.advance(delta)
-    const proposed = movePlayer(previous, {
-      accelerate,
+    const { race, cursors: keys, heldControls: held } = this
+    const previous = race.player
+    const hit = race.advance({
+      accelerate: held.has('accelerate') || !!keys?.up.isDown,
       brake: held.has('brake') || !!keys?.down.isDown,
-      // Steering is -1 for left, 1 for right and 0 when both or neither are held.
       steer: Number(held.has('right') || !!keys?.right.isDown) - Number(held.has('left') || !!keys?.left.isDown),
-    }, seconds)
-    const travelFraction = this.advanceTraffic(proposed, seconds)
-    if (collision !== (this.contactMs > 0)) setCollision(this.contactMs > 0)
-    if (this.state.laps !== previous.laps || this.state.checkpoints !== previous.checkpoints) {
-      setProgress(this.state)
-    }
-    this.clock = stepRaceClock(this.clock, previous, this.state, delta, travelFraction)
+    }, delta)
+    const { player } = race
+    store.setStandings(rankRacers([player, ...race.opponents], race.finishOrder))
+    if (store.collision !== race.collision) store.setCollision(race.collision)
+    if (player.laps !== previous.laps || player.checkpoints !== previous.checkpoints) store.setProgress(player)
 
-    // Publish the HUD ten times a second and immediately at the finish line.
-    const finished = this.finishOrder.includes(0)
+    // Publish the HUD ten times a second and immediately at a finish or impact.
     this.hudRefreshMs += delta
-    if (this.hudRefreshMs >= 100 || finished || this.contactMs === CONTACT_MS) {
+    if (this.hudRefreshMs >= 100 || player.laps !== previous.laps || race.ended || hit) {
       this.hudRefreshMs %= 100
-      setTelemetry({
-        ...this.clock,
-        speedKph: Math.round(this.state.speed * 3.6),
-        offRoad: isOffRoad(this.state.lateral),
+      store.setTelemetry({
+        ...race.clock,
+        speedKph: player.laps ? 0 : Math.round(player.speed * 3.6),
+        offRoad: isOffRoad(player.lateral),
       })
     }
     this.draw()
-    if (finished) finishRace()
-  }
-
-  private advanceTraffic(player: RaceState | null, seconds: number) {
-    const before = [this.state, ...this.opponents]
-    const planned = planOpponents(this.opponents, player ? this.state : null, seconds)
-      .map((car, index) => this.crash.recover(index + 1, this.opponents[index], car, seconds))
-    const { cars, impacts, travelFractions } = player
-      ? resolveTraffic<RaceState>(before, [this.crash.recover(0, this.state, player, seconds), ...planned])
-      : resolveTraffic<RaceState>(this.opponents, planned)
-    if (player) this.state = cars[0]
-    const opponentCars = player ? cars.slice(1) : cars
-    this.opponents = planned.map(({ targetLane }, index) => ({ ...opponentCars[index], targetLane }))
-
-    if (player && this.crash.record(impacts, cars)) this.contactMs = CONTACT_MS
-
-    const after = [this.state, ...this.opponents]
-    if (after.some((state, index) => state.laps !== before[index].laps)) {
-      this.finishOrder = updateFinishOrder(before, after, this.finishOrder, player ? travelFractions : [1, ...travelFractions])
-    }
-    useGameStore.getState().setStandings(rankRacers(after, this.finishOrder))
-    return travelFractions[0]
+    if (race.ended) store.finishRace(race.playerFinishMs)
   }
 
   private draw() {
-    const { distance, lateral, lateralSpeed } = this.state
-    const road = projectRoad(this.state)
+    const { player, opponents, crash } = this.race
+    const { distance, lateral, lateralSpeed } = player
+    const road = projectRoad(player)
     this.updateGround(distance, lateral)
     this.updateScenery(distance, lateral)
     this.updateRoadsideProps(road)
     drawRoad(this.road, road)
     drawRoadside(this.roadside, road)
     const reducedMotion = this.motionPreference.matches
-    this.drawOpponents(road, this.opponents, index => this.crash.pose(index, reducedMotion))
+    this.drawOpponents(road, opponents, index => crash.pose(index, reducedMotion))
     const carX = playerRoadX(road, lateral)
-    placeCar(this.car, this.carShadow, carX, CAR_Y, 1, lateralSpeed * 0.005, this.crash.pose(0, reducedMotion))
-    this.crash.draw(this.sparks, road, reducedMotion)
-    this.crash.camera(this.cameras.main, reducedMotion)
+    placeCar(this.car, this.carShadow, carX, CAR_Y, 1, lateralSpeed * 0.005, crash.pose(0, reducedMotion))
+    crash.draw(this.sparks, road, reducedMotion)
+    crash.camera(this.cameras.main, reducedMotion)
   }
 }

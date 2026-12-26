@@ -32,6 +32,7 @@ interface GameStore {
   raceVersion: number
   raceEntry: Pick<CompletedRace, 'id' | 'userId'> | null
   completedRace: CompletedRace | null
+  finishTimeMs: number | null
   phase: RacePhase
   collision: boolean
   setSession: (session: Session | null) => void
@@ -43,7 +44,7 @@ interface GameStore {
   setTelemetry: (telemetry: RaceTelemetry) => void
   setPhase: (phase: RacePhase) => void
   setCollision: (collision: boolean) => void
-  finishRace: () => void
+  finishRace: (finishTimeMs: number | null) => void
   restartRace: (phase?: 'menu' | 'running') => void
 }
 
@@ -63,6 +64,7 @@ export const useGameStore = create<GameStore>((set) => ({
   raceVersion: 0,
   raceEntry: null,
   completedRace: null,
+  finishTimeMs: null,
   phase: 'menu',
   collision: false,
   setSession: (session) => set((state) => {
@@ -77,6 +79,7 @@ export const useGameStore = create<GameStore>((set) => ({
         accountDataStatus: 'loading',
         raceEntry: null,
         completedRace: null,
+        finishTimeMs: null,
         progress: startProgress,
         standings: startStandings,
         telemetry: startTelemetry,
@@ -113,18 +116,17 @@ export const useGameStore = create<GameStore>((set) => ({
   }),
   setPhase: (phase) => set({ phase }),
   setCollision: (collision) => set({ collision }),
-  finishRace: () => set((state) => {
-    const { phase, progress, standings, raceEntry, telemetry } = state
-    if (phase !== 'running' || progress.laps !== 1 || !standings.some(({ racer, finished }) => racer === 0 && finished)) {
-      return state
-    }
-    const completedRace = raceEntry && {
-      ...raceEntry,
-      timeMs: Math.round(telemetry.raceMs),
-      laps: progress.laps,
-    }
+  finishRace: (finishTimeMs) => set((state) => {
+    const { phase, progress, standings, raceEntry } = state
+    const playerFinished = standings.some(({ racer, finished }) => racer === 0 && finished)
+    if (phase !== 'running' || playerFinished !== (finishTimeMs !== null)
+      || (playerFinished && progress.laps !== 1)) return state
+
+    const completedRace = raceEntry && finishTimeMs !== null
+      ? { ...raceEntry, timeMs: Math.round(finishTimeMs), laps: progress.laps }
+      : null
     if (completedRace) queueRaceResult(completedRace)
-    return { phase: 'finished', completedRace }
+    return { phase: 'finished', completedRace, finishTimeMs }
   }),
   restartRace: (phase = 'menu') => set((state) => ({
     progress: startProgress,
@@ -135,6 +137,7 @@ export const useGameStore = create<GameStore>((set) => ({
       ? { id: crypto.randomUUID(), userId: state.session.user.id }
       : null,
     completedRace: null,
+    finishTimeMs: null,
     collision: false,
     raceVersion: state.raceVersion + 1,
   })),

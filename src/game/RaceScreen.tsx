@@ -22,14 +22,20 @@ const saveMessages = {
 export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus, onRetry }: RaceScreenProps) {
   const saveMessage = useRef<HTMLParagraphElement>(null)
   const raceMs = useGameStore(state => state.telemetry.raceMs)
+  const finishTimeMs = useGameStore(state => state.finishTimeMs)
   const standings = useGameStore(state => state.standings)
   const restartRace = useGameStore(state => state.restartRace)
   const setPhase = useGameStore(state => state.setPhase)
   const session = useGameStore(state => state.session)
   const position = standings.findIndex(({ racer }) => racer === 0)
   const finished = phase === 'finished'
-  const title = { menu: 'Race the pass', paused: 'Race paused', finished: position === 0 ? 'Victory!' : 'Race complete' }[phase]
+  const dnf = finished && finishTimeMs === null
+  const resultTitle = dnf ? 'Did Not Finish (DNF)' : position === 0 ? 'Victory!' : 'Race Complete'
+  const title = { menu: 'Race the pass', paused: 'Race paused', finished: resultTitle }[phase]
   const driver = playerName?.trim() || (session && !session.user.is_anonymous ? 'Player' : 'Guest')
+
+  const winner = standings[0].finished ? OPPONENTS[standings[0].racer - 1]?.name ?? driver : undefined
+  const resultSaveStatus = dnf ? undefined : saveStatus
 
   return (
     <section className={`race-screen race-screen--${phase}`} aria-labelledby="race-screen-title">
@@ -37,10 +43,11 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
         <h2 id="race-screen-title" ref={finished ? resultRef : undefined} tabIndex={finished ? -1 : undefined}>{title}</h2>
         {phase === 'menu' && <p>1 lap · {OPPONENTS.length + 1} drivers</p>}
         {phase === 'paused' && <p>Lap 1 · Race time {formatTime(raceMs)}</p>}
+        {finished && winner && <p>Winner <strong>{winner}</strong></p>}
         {finished && (
           <dl className="race-screen__stats">
-            <div><dt>Finish position</dt><dd>{PLACES[position]} <small>of {standings.length}</small></dd></div>
-            <div><dt>Race time</dt><dd>{formatTime(Math.round(raceMs), 3)}</dd></div>
+            <div><dt>Finish position</dt><dd>{dnf ? 'DNF' : <>{PLACES[position]} <small>of {standings.length}</small></>}</dd></div>
+            <div><dt>{dnf ? 'Race time' : 'Finish time'}</dt><dd>{formatTime(Math.round(finishTimeMs ?? raceMs), 3)}</dd></div>
           </dl>
         )}
       </header>
@@ -53,12 +60,12 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
               const opponent = OPPONENTS[racer - 1]
               return (
                 <li key={racer} className={racer === 0 ? 'race-screen__player' : undefined}>
-                  <span className="race-screen__place">{PLACES[index]}</span>
+                  <span className="race-screen__place">{crossedLine ? PLACES[index] : '—'}</span>
                   <img src={assets + (opponent?.image ?? PLAYER_CAR_FILE)} alt="" />
                   <span className="race-screen__driver">{opponent?.name ?? driver}
                     {racer === 0 && <small> (you)</small>}
                   </span>
-                  <span className="race-screen__crossing">{crossedLine ? 'Finished' : 'Racing'}</span>
+                  <span className="race-screen__crossing">{crossedLine ? 'Finished' : 'DNF'}</span>
                 </li>
               )
             })}
@@ -78,12 +85,12 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
             <button className="race-button" type="button" onClick={() => restartRace()}>Main menu</button>
           )}
         </div>
-        {phase !== 'paused' && (finished || saveStatus) && (
+        {phase !== 'paused' && (finished || resultSaveStatus) && (
           <div className="race-screen__save">
             <p ref={saveMessage} role="status" tabIndex={-1}>
-              {saveStatus ? saveMessages[saveStatus] : 'Guest race · No result saved.'}
+              {dnf ? 'No race time was saved.' : resultSaveStatus ? saveMessages[resultSaveStatus] : 'Guest race · No result saved.'}
             </p>
-            {saveStatus === 'failed' && (
+            {resultSaveStatus === 'failed' && (
               <button className="race-button" type="button" onClick={() => {
                 saveMessage.current?.focus()
                 onRetry()

@@ -33,8 +33,9 @@ export function planOpponents(opponents: OpponentState[], player: RaceState | nu
   const planned = [...opponents]
 
   return opponents.map((car, index) => {
+    if (car.laps) return car
     // Earlier decisions reserve their destination for the rest of this frame.
-    const traffic = planned.filter((_, otherIndex) => otherIndex !== index)
+    const traffic = planned.filter((other, otherIndex) => otherIndex !== index && !other.laps)
     const nearby: RaceState[] = player ? [...traffic, player] : traffic
     const curve = Math.abs(curvatureAt(car.distance))
     let targetSpeed = OPPONENTS[index].topSpeed * (1 - 0.14 * curve / 0.0038)
@@ -131,7 +132,7 @@ export function resolveTraffic<T extends RaceState>(before: RaceState[], propose
     let sideways = false
     for (let a = 0; a < cars.length; a++) {
       for (let b = a + 1; b < cars.length; b++) {
-        if (stopped[a] && stopped[b]) continue
+        if (before[a].laps || before[b].laps || (stopped[a] && stopped[b])) continue
         const contact = firstContact(cars[a], cars[b], movement[a], movement[b])
         if (contact && contact.time < time) {
           time = contact.time
