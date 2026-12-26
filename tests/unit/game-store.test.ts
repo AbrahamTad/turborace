@@ -13,12 +13,12 @@ function session(id: string, anonymous = false): Session {
   }
 }
 
-function crossFinish() {
+function crossFinish(order = [1, 0, 3, 2]) {
   const store = useGameStore.getState()
   store.setProgress({ laps: 1, checkpoints: 0 })
-  store.setStandings([1, 0, 3, 2].map(racer => ({ racer, finished: racer === 0 || racer === 1 })))
-  store.setTelemetry({ raceMs: 21_123.6, lapMs: 21_123.6, speedKph: 205, offRoad: false })
-  store.finishRace()
+  store.setStandings(order.map(racer => ({ racer, finished: true })))
+  store.setTelemetry({ raceMs: 30_000, lapMs: 21_123.6, speedKph: 0, offRoad: false })
+  store.finishRace(21_123.6)
 }
 
 afterEach(() => {
@@ -31,12 +31,12 @@ test('only a valid finish queues one result for the registered driver, which sur
   actions.setSession(session('player-a'))
   actions.restartRace('running')
   const { raceEntry, raceVersion } = useGameStore.getState()
-  actions.finishRace()
+  actions.finishRace(21_123.6)
   expect(useGameStore.getState().phase).toBe('running')
   expect(pendingRaceResults('player-a')).toEqual([])
 
   crossFinish()
-  actions.finishRace()
+  actions.finishRace(21_123.6)
   const completed = { ...raceEntry, timeMs: 21124, laps: 1 }
   expect(useGameStore.getState()).toMatchObject({ phase: 'finished', completedRace: completed })
   expect(pendingRaceResults('player-a')).toEqual([completed])
@@ -81,4 +81,33 @@ test('switching accounts resets race and account state and ignores stale writes'
   expect(useGameStore.getState()).toMatchObject({
     profileName: 'Second driver', playerSettings: defaultPlayerSettings, accountDataStatus: 'ready',
   })
+})
+
+test.each([
+  { position: 1, order: [0, 1, 3, 2] },
+  { position: 3, order: [1, 3, 0, 2] },
+  { position: 4, order: [1, 3, 2, 0] },
+])('queues the crossing time for a registered player finishing in position $position', ({ order }) => {
+  const store = useGameStore.getState()
+  store.setSession(session('player-a'))
+  store.restartRace('running')
+  crossFinish(order)
+  expect(pendingRaceResults('player-a')).toMatchObject([{ timeMs: 21124, laps: 1 }])
+})
+
+test('a signed-in DNF preserves previously queued results and resets on replay', () => {
+  const store = useGameStore.getState()
+  store.setSession(session('player-a'))
+  store.restartRace('running')
+  crossFinish()
+  const previous = pendingRaceResults('player-a')
+  expect(previous).toHaveLength(1)
+
+  store.restartRace('running')
+  store.setStandings([3, 2, 1, 0].map(racer => ({ racer, finished: racer !== 0 })))
+  store.finishRace(null)
+  expect(useGameStore.getState()).toMatchObject({ phase: 'finished', finishTimeMs: null, completedRace: null })
+  expect(pendingRaceResults('player-a')).toEqual(previous)
+  store.restartRace('running')
+  expect(useGameStore.getState()).toMatchObject({ phase: 'running', finishTimeMs: null, completedRace: null })
 })

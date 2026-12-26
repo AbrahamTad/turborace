@@ -52,7 +52,7 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
     await expect(page.getByText(`Checkpoints ${checkpoint} of 3`, { exact: true }))
       .toBeAttached({ timeout: 45_000 })
   }
-  const finish = page.getByRole('heading', { name: /Race complete|Victory!/ })
+  const finish = page.getByRole('heading', { name: /Race Complete|Victory!/ })
   await expect(finish).toBeFocused({ timeout: 45_000 })
   await page.keyboard.up('ArrowUp')
   await expect(page.getByRole('region', { name: 'Standings' }).getByRole('listitem')).toHaveCount(4)

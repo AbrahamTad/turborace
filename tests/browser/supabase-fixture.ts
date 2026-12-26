@@ -15,11 +15,19 @@ interface SavedRace {
   finishing_time_ms: number
 }
 
-export async function mockSupabase(page: Page, signedIn = false) {
+export async function mockSupabase(
+  page: Page, signedIn = false, options: { historicalBestMs?: number; failFirstSave?: boolean } = {},
+) {
   let name: string | null = 'Fixture driver'
   let settings = { sound_enabled: true, control_scheme: 'keyboard' }
   const saveAttempts: SavedRace[] = []
   const saved = new Map<string, SavedRace>()
+  const history = options.historicalBestMs === undefined ? [] : [{
+    id: '00000000-0000-4000-8000-000000000099', time_ms: options.historicalBestMs, created_at: '2025-01-01T12:00:00Z',
+  }]
+  const results = () => [...history, ...[...saved.values()].map(result => ({
+    id: result.race_id, time_ms: result.finishing_time_ms, created_at: '2026-01-01T12:00:00Z',
+  }))]
   if (signedIn) {
     await page.addInitScript(player => {
       localStorage.setItem('sb-turborace-fixture-auth-token', JSON.stringify({
@@ -63,19 +71,22 @@ export async function mockSupabase(page: Page, signedIn = false) {
       case '/rest/v1/rpc/save_race_result': {
         if (body.expected_user_id !== user.id) return reply({}, 403)
         saveAttempts.push(body)
-        if (saveAttempts.length === 1) return reply({ message: 'Fixture write failure' }, 503)
+        if (saveAttempts.length === 1 && options.failFirstSave !== false) return reply({ message: 'Fixture write failure' }, 503)
         saved.set(body.race_id, body)
         return reply(null)
       }
-      case '/rest/v1/race_results':
+      case '/rest/v1/race_results': {
         if (searchParams.get('user_id') !== 'eq.' + user.id) return reply({}, 403)
-        return reply([...saved.values()].map(result => ({
-          id: result.race_id, time_ms: result.finishing_time_ms, created_at: '2026-01-01T12:00:00Z',
-        })))
-      case '/rest/v1/rpc/race_leaderboard':
-        return reply([...saved.values()].map(result => ({
-          position: 1, display_name: name, time_ms: result.finishing_time_ms,
-        })))
+        const rows = results()
+        if (searchParams.get('order') === 'time_ms.asc') {
+          return reply(rows.sort((a, b) => a.time_ms - b.time_ms).slice(0, 1))
+        }
+        return reply(rows.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5))
+      }
+      case '/rest/v1/rpc/race_leaderboard': {
+        const [best] = results().sort((a, b) => a.time_ms - b.time_ms)
+        return reply(best ? [{ position: 1, display_name: name, time_ms: best.time_ms }] : [])
+      }
       default:
         return reply({ message: 'Unexpected fixture request' }, 404)
     }
