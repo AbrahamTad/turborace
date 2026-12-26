@@ -33,6 +33,7 @@ jobs:
       - name: Build without embedding extra environment variables
         env:
           VITE_SUPABASE_SECRET_KEY: turborace-unused-ci-marker
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_secret_ci_failure_demo
         run: |
           npm run build
           if grep -rqF "$VITE_SUPABASE_SECRET_KEY" dist; then
