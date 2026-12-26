@@ -96,3 +96,23 @@ Readiness improved in four of five pairs. The median fell 4.6%. The menu image d
 ## Short explanation for my teacher
 
 > I automated the driving, lap and account checks, then completed a full race in Chromium. I compared the two production builds under the same simulated network, and smaller images and a smaller Phaser bundle cut the median time until the menu image was ready by about a second. Frame timing varied between runs. I tested database permissions in a disposable Supabase database.
+
+## Race completion follow-up
+
+**Start race** starts the clock and all three computer drivers, even with no player input. The clock and simulation advance during play and freeze on pause. Every driver needs the three checkpoints in order and a valid finish-line crossing.
+
+- A player who stays stopped for 10 continuous seconds after the last AI finishes gets a DNF. Movement resets that grace period.
+- A player can keep driving after the other three finish. At 90 seconds of unpaused game time, anyone still on track is classified DNF. The race ends sooner if all four finish or the player's idle grace expires.
+- The results screen lists valid finishers in crossing order, followed by DNFs in checkpoint and track-progress order. Finished cars clear the track. A valid player finish queues the crossing time immediately, so restarting while the AI finish preserves the result.
+- A registered player's valid finish can be saved from any position. DNF shows “No race time was saved.” The existing retry handles valid results, and personal bests still come from the fastest saved time.
+
+To reproduce, click **Start race** and leave the tab in the foreground without driving or pausing. The AI complete their laps and the race ends in **Did Not Finish (DNF)** ten game-clock seconds after the last AI crosses. The first three rows show **Finished**, the player row shows **DNF**, and the winner is named above the standings. For a fourth-place finish, accelerate while the grace window is still open and complete the lap before the 90-second cutoff.
+
+The earlier benchmark figures on this page describe the startup changes. This follow-up uses the existing renderer and loading path.
+
+### Follow-up checks
+
+- TypeScript and the production build passed. Vite still reports the Phaser chunk size warning.
+- `npm test` passed 28 unit tests. The cutoff and finish-line timing checks use deterministic simulation steps.
+- All seven Chromium scenarios passed across the final run and targeted rerun. The full run logged a game-start timeout in the guest case and exposed a replay assertion that expected the clock to stay at exactly zero. Both scenarios passed on rerun after the replay assertion was updated.
+- `npm run test:db` passed all 155 Supabase assertions in a disposable database.

@@ -45,11 +45,13 @@ Signing up creates a private profile and default settings. Open **My Profile** t
 
 ## Race results and leaderboard
 
-Sign in before starting a race to save its finishing time. Phaser submits a result only when the player completes a lap by crossing all three checkpoints in order and crossing the finish line. The time is the race clock at the finish crossing, rounded to the nearest millisecond. Paused time is excluded. Guest races appear in the finish standings only.
+**Start race** starts the clock and sends the three computer drivers off the grid. A valid finish requires all three checkpoints in order and a forward crossing of the finish line. Pause stops the race clock. Once all three opponents have finished, a player who stays stopped for 10 seconds gets a **Did Not Finish (DNF)** result. A moving player can still finish fourth. Every race ends by 90 seconds of unpaused game time.
+
+Sign in before starting to save a valid finish in any position. Your saved time is measured at your finish-line crossing, rounded to the nearest millisecond. Guest finishes and DNF outcomes appear in the race standings.
 
 A Supabase database function verifies an active account session, assigns the result to that account, checks the submission, and processes each race UUID once. A pending result can be retried after a network error or a reload in the same browser tab. Personal best and the five most recent results use owner-only row-level security. Existing Admin and Owner moderation rules still apply.
 
-After a race, the leaderboard names the winner, including computer-controlled drivers. The public rankings show the top 10 accounts by their fastest saved run. Runs rank by lowest time in milliseconds, then earliest database timestamp, then result UUID in ascending order for deterministic ties. Only rank, current display name (or “Player”), and finishing time are public. Use a display name you are comfortable showing publicly.
+After a race, the results screen names the winner, including computer-controlled drivers. The public rankings show the top 10 accounts by their fastest saved run. Runs rank by lowest time in milliseconds, then earliest database timestamp, then result UUID in ascending order for deterministic ties. Only rank, current display name (or “Player”), and finishing time are public. Use a display name you are comfortable showing publicly.
 
 The server enforces account ownership and rejects malformed submissions and times below 14 seconds. The browser simulates the race and measures its time, so a modified client can fabricate a plausible submission. The leaderboard is suitable for casual play.
 
