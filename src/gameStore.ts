@@ -44,7 +44,8 @@ interface GameStore {
   setTelemetry: (telemetry: RaceTelemetry) => void
   setPhase: (phase: RacePhase) => void
   setCollision: (collision: boolean) => void
-  finishRace: (finishTimeMs: number | null) => void
+  recordPlayerFinish: (finishTimeMs: number) => void
+  finishRace: () => void
   restartRace: (phase?: 'menu' | 'running') => void
 }
 
@@ -116,17 +117,21 @@ export const useGameStore = create<GameStore>((set) => ({
   }),
   setPhase: (phase) => set({ phase }),
   setCollision: (collision) => set({ collision }),
-  finishRace: (finishTimeMs) => set((state) => {
+  recordPlayerFinish: (finishTimeMs) => set((state) => {
     const { phase, progress, standings, raceEntry } = state
-    const playerFinished = standings.some(({ racer, finished }) => racer === 0 && finished)
-    if (phase !== 'running' || playerFinished !== (finishTimeMs !== null)
-      || (playerFinished && progress.laps !== 1)) return state
+    if (phase !== 'running' || state.finishTimeMs !== null || progress.laps !== 1
+      || !standings.some(({ racer, finished }) => racer === 0 && finished)) return state
 
-    const completedRace = raceEntry && finishTimeMs !== null
+    const completedRace = raceEntry
       ? { ...raceEntry, timeMs: Math.round(finishTimeMs), laps: progress.laps }
       : null
     if (completedRace) queueRaceResult(completedRace)
-    return { phase: 'finished', completedRace, finishTimeMs }
+    return { completedRace, finishTimeMs }
+  }),
+  finishRace: () => set((state) => {
+    const playerFinished = state.standings.some(({ racer, finished }) => racer === 0 && finished)
+    if (state.phase !== 'running' || playerFinished !== (state.finishTimeMs !== null)) return state
+    return { phase: 'finished' }
   }),
   restartRace: (phase = 'menu') => set((state) => ({
     progress: startProgress,

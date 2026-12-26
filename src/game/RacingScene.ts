@@ -136,7 +136,10 @@ export class RacingScene extends Phaser.Scene {
       })
     }
     this.draw()
-    if (race.ended) store.finishRace(race.playerFinishMs)
+    if (player.laps > previous.laps && race.playerFinishMs !== null) {
+      store.recordPlayerFinish(race.playerFinishMs)
+    }
+    if (race.ended) store.finishRace()
   }
 
   private draw() {

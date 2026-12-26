@@ -18,7 +18,8 @@ function crossFinish(order = [1, 0, 3, 2]) {
   store.setProgress({ laps: 1, checkpoints: 0 })
   store.setStandings(order.map(racer => ({ racer, finished: true })))
   store.setTelemetry({ raceMs: 30_000, lapMs: 21_123.6, speedKph: 0, offRoad: false })
-  store.finishRace(21_123.6)
+  store.recordPlayerFinish(21_123.6)
+  store.finishRace()
 }
 
 afterEach(() => {
@@ -31,12 +32,12 @@ test('only a valid finish queues one result for the registered driver, which sur
   actions.setSession(session('player-a'))
   actions.restartRace('running')
   const { raceEntry, raceVersion } = useGameStore.getState()
-  actions.finishRace(21_123.6)
+  actions.recordPlayerFinish(21_123.6)
   expect(useGameStore.getState().phase).toBe('running')
   expect(pendingRaceResults('player-a')).toEqual([])
 
   crossFinish()
-  actions.finishRace(21_123.6)
+  actions.finishRace()
   const completed = { ...raceEntry, timeMs: 21124, laps: 1 }
   expect(useGameStore.getState()).toMatchObject({ phase: 'finished', completedRace: completed })
   expect(pendingRaceResults('player-a')).toEqual([completed])
@@ -105,9 +106,24 @@ test('a signed-in DNF preserves previously queued results and resets on replay',
 
   store.restartRace('running')
   store.setStandings([3, 2, 1, 0].map(racer => ({ racer, finished: racer !== 0 })))
-  store.finishRace(null)
+  store.finishRace()
   expect(useGameStore.getState()).toMatchObject({ phase: 'finished', finishTimeMs: null, completedRace: null })
   expect(pendingRaceResults('player-a')).toEqual(previous)
   store.restartRace('running')
   expect(useGameStore.getState()).toMatchObject({ phase: 'running', finishTimeMs: null, completedRace: null })
+})
+
+test('a valid finisher can restart while the AI are still racing without losing the queued time', () => {
+  const store = useGameStore.getState()
+  store.setSession(session('player-a'))
+  store.restartRace('running')
+  store.setProgress({ laps: 1, checkpoints: 0 })
+  store.setStandings([0, 3, 2, 1].map(racer => ({ racer, finished: racer === 0 })))
+  store.recordPlayerFinish(17_500)
+  store.recordPlayerFinish(18_000)
+  expect(useGameStore.getState()).toMatchObject({ phase: 'running', finishTimeMs: 17_500 })
+  store.setPhase('paused')
+  store.restartRace()
+  expect(pendingRaceResults('player-a')).toMatchObject([{ timeMs: 17_500, laps: 1 }])
+  expect(useGameStore.getState()).toMatchObject({ phase: 'menu', finishTimeMs: null, completedRace: null })
 })
