@@ -20,7 +20,6 @@ export class RacingScene extends Phaser.Scene {
   private readonly heldControls: ReadonlySet<DrivingAction>
   private state = START
   private opponents = createOpponents()
-  private raceStarted = false
   private finishOrder: number[] = []
   private clock = START_CLOCK
   private hudRefreshMs = 0
@@ -94,7 +93,6 @@ export class RacingScene extends Phaser.Scene {
   private resetGrid() {
     this.state = START
     this.opponents = createOpponents()
-    this.raceStarted = false
     this.finishOrder = []
     this.clock = START_CLOCK
     this.hudRefreshMs = 0
@@ -142,8 +140,6 @@ export class RacingScene extends Phaser.Scene {
     const keys = this.cursors
     const held = this.heldControls
     const accelerate = held.has('accelerate') || !!keys?.up.isDown
-    this.raceStarted ||= accelerate
-    if (!this.raceStarted) return
 
     this.contactMs = Math.max(0, this.contactMs - delta)
     this.crash.advance(delta)
