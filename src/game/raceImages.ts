@@ -111,9 +111,9 @@ export function createOpponentView(scene: Phaser.Scene) {
   })
 
   return (edges: RoadEdge[], opponents: RaceState[], pose: (index: number) => CarPose) => {
-    opponents.forEach(({ distance, lateral, lateralSpeed }, index) => {
+    opponents.forEach(({ distance, lateral, lateralSpeed, laps }, index) => {
       const { car, shadow } = sprites[index]
-      const contact = projectOpponent(edges, distance, lateral)
+      const contact = laps ? null : projectOpponent(edges, distance, lateral)
       const visible = Boolean(contact && contact.alpha > 0 && car)
       car?.setVisible(visible)
       shadow.setVisible(visible)

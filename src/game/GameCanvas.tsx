@@ -18,6 +18,12 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
   const { status: saveStatus, revision, retry } = useRaceResultSaving()
   const phase = useGameStore((state) => state.phase)
   const previousPhase = useRef(phase)
+  const raceNotice = useGameStore(state => {
+    if (state.phase !== 'running') return ''
+    if (state.progress.laps) return 'You finished. Waiting for the other drivers.'
+    return state.standings.every(driver => driver.racer === 0 || driver.finished)
+      ? 'The other drivers have finished. Keep driving to finish.' : ''
+  })
   const controlScheme = useGameStore(state => state.playerSettings?.control_scheme ?? 'keyboard')
   const setPhase = useGameStore((state) => state.setPhase)
 
@@ -121,6 +127,7 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
           </button>
         </div>
       )}
+      {racing && <p className={raceNotice ? 'driving-controls' : 'sr-only'} role="status">{raceNotice}</p>}
       <div className={racing ? 'race-playfield race-playfield--running' : 'race-playfield'}>
         <div className={status === 'ready' && !racing ? 'game game--hidden' : 'game'}>
           <div className="game__host" ref={hostRef} aria-hidden="true" />
