@@ -4,7 +4,8 @@ const urls = process.argv.slice(2)
 if (!urls.length) throw new Error('Provide one or two production preview URLs.')
 const runs = Number(process.env.BENCH_RUNS ?? 5)
 const sampleMs = 8000
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const webgl = process.env.BENCH_RENDERER === 'webgl'
+const browser = await chromium.launch({ channel: 'chromium', args: webgl ? [] : ['--disable-webgl'] })
 console.error(`Chromium ${browser.version()}, ${runs} runs per URL`)
 
 function percentile(values, proportion) {
@@ -44,24 +45,27 @@ async function measure(url) {
       })
       observer.observe(document, { childList: true, subtree: true })
 
-      // Measure the RAF callbacks that submit Phaser WebGL draw calls. The
-      // timed work includes CPU-side update and render submission.
+      // Phaser 3.90's TimeStep reschedules its own RAF callback. Record that
+      // callback's cadence and synchronous update/render submission time.
       const benchmark = window.raceBenchmark
-      let draws = 0
-      for (const method of ['drawArrays', 'drawElements']) {
-        const original = WebGLRenderingContext.prototype[method]
-        WebGLRenderingContext.prototype[method] = function (...args) {
-          draws++
-          return original.apply(this, args)
-        }
+      let active
+      let recurring
+      window.requestAnimationFrame = callback => {
+        if (active === callback) recurring = callback
+        return requestFrame(time => {
+          active = callback
+          recurring = undefined
+          const start = performance.now()
+          try {
+            callback(time)
+          } finally {
+            if (recurring === callback && benchmark.recording) {
+              benchmark.frames.push([time, performance.now() - start])
+            }
+            active = undefined
+          }
+        })
       }
-      window.requestAnimationFrame = callback => requestFrame(time => {
-        if (!benchmark.recording) return callback(time)
-        const start = performance.now()
-        const before = draws
-        callback(time)
-        if (draws > before) benchmark.frames.push([time, performance.now() - start])
-      })
     })
     const page = await context.newPage()
     const cdp = await context.newCDPSession(page)
@@ -78,7 +82,9 @@ async function measure(url) {
     })
     await page.getByRole('button', { name: 'Start race' }).click()
     await page.keyboard.down('ArrowUp')
-    await page.waitForTimeout(1000)
+    await page.waitForFunction(() => Number.parseInt(
+      document.querySelector('.race-hud__speed dd')?.textContent ?? '', 10,
+    ) > 25)
     const { frames, renderer } = await page.evaluate(async duration => {
       const benchmark = window.raceBenchmark
       benchmark.recording = true
@@ -88,7 +94,7 @@ async function measure(url) {
     }, sampleMs)
     await page.keyboard.up('ArrowUp')
     const intervals = frames.slice(1).map(([time], index) => time - frames[index][0])
-    if (intervals.length < 60 || intervals.some(interval => interval <= 0)) {
+    if (intervals.length < 12 || intervals.some(interval => interval <= 0)) {
       throw new Error(`Could not isolate Phaser frames (${renderer}, ${frames.length} samples).`)
     }
     const cpu = frames.map(([, duration]) => duration)

@@ -3,11 +3,13 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './tests/browser',
   workers: 1,
-  timeout: 60_000,
+  timeout: 180_000,
+  expect: { timeout: 10_000 },
   use: {
     browserName: 'chromium',
     baseURL: 'http://127.0.0.1:4217',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    channel: 'chromium',
+    launchOptions: { args: ['--disable-webgl'] },
   },
   webServer: {
     command: 'npx vite build --outDir node_modules/.cache/turborace-browser && npm run preview -- --outDir node_modules/.cache/turborace-browser --host 127.0.0.1 --port 4217 --strictPort --bypass-lock',

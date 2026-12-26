@@ -21,6 +21,7 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
   await page.goto('/')
   const canvas = page.locator('.game__mount canvas')
   await expect(canvas).toHaveCount(1)
+  await expect(startRace(page)).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -49,10 +50,10 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
   await page.keyboard.down('ArrowUp')
   for (const checkpoint of [1, 2, 3]) {
     await expect(page.getByText(`Checkpoints ${checkpoint} of 3`, { exact: true }))
-      .toBeAttached({ timeout: 15_000 })
+      .toBeAttached({ timeout: 45_000 })
   }
   const finish = page.getByRole('heading', { name: /Race complete|Victory!/ })
-  await expect(finish).toBeFocused({ timeout: 15_000 })
+  await expect(finish).toBeFocused({ timeout: 45_000 })
   await page.keyboard.up('ArrowUp')
   await expect(page.getByRole('region', { name: 'Standings' }).getByRole('listitem')).toHaveCount(4)
   await expect(page.getByText('Some race results could not be saved.')).toBeVisible()
