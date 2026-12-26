@@ -22,14 +22,14 @@ The dashboard requires explicit confirmation for role changes, result removal, a
 In a checkout containing `20261215120000_add_account_roles.sql`, with the intended local Supabase stack running, check the migration history and preview pending migrations.
 
 ```sh
-npx supabase@3.5.0 migration list --local
-npx supabase@3.5.0 db push --local --dry-run
+npx supabase@3.5.0 migration list
+npx supabase@3.5.0 db push --dry-run
 ```
 
 Check the database target and pending migrations, then apply them.
 
 ```sh
-npx supabase@3.5.0 db push --local
+npx supabase@3.5.0 db push
 ```
 
 ## Activate your verified account as Owner
