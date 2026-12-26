@@ -57,7 +57,9 @@ test('a signed-in player who never drives gets a DNF, and pause and replay prese
 test('a guest who brakes halfway and stays stopped is listed as DNF', async ({ page }) => {
   const api = await mockSupabase(page)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Start race' }).click()
+  const start = page.getByRole('button', { name: 'Start race' })
+  await expect(start).toBeVisible({ timeout: 15_000 })
+  await start.click()
   await page.keyboard.down('ArrowUp')
   await expect(page.getByText('Checkpoints 2 of 3')).toBeAttached({ timeout: 40_000 })
   await page.keyboard.down('ArrowDown')
@@ -74,7 +76,9 @@ test('a guest who brakes halfway and stays stopped is listed as DNF', async ({ p
 test('a late fourth-place finish saves the valid time and keeps a faster historical best', async ({ page }) => {
   const api = await mockSupabase(page, true, { historicalBestMs: 15_000, failFirstSave: false })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Start race' }).click()
+  const start = page.getByRole('button', { name: 'Start race' })
+  await expect(start).toBeVisible({ timeout: 15_000 })
+  await start.click()
   await aiFinished(page).waitFor({ timeout: 70_000 })
   await page.keyboard.down('ArrowUp')
   await expect(page.getByRole('heading', { name: 'Race Complete' })).toBeFocused({ timeout: 60_000 })
