@@ -83,5 +83,49 @@ jobs:
     needs: [build, browser, database]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      PUBLISH_PAGES: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_PAGES_DEPLOYMENT == 'true' }}
     steps:
       - run: echo "All required checks passed."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.PUBLISH_PAGES == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.PUBLISH_PAGES == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        if: env.PUBLISH_PAGES == 'true'
+      - name: Build the Pages site with public Supabase configuration
+        if: env.PUBLISH_PAGES == 'true'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ "$VITE_SUPABASE_URL" != https://* || ! "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Set the HTTPS Supabase project URL and publishable key before deploying."
+            exit 1
+          fi
+          npm run build:pages
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: env.PUBLISH_PAGES == 'true'
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: release
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

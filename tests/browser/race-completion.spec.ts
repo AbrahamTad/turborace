@@ -14,7 +14,7 @@ async function expectAiWinner(page: Page) {
 
 test('a signed-in player who never drives gets a DNF, and pause and replay preserve the clock rules', async ({ page }) => {
   const api = await mockSupabase(page, true, { historicalBestMs: 15_000 })
-  await page.goto('/')
+  await page.goto('./')
   const start = page.getByRole('button', { name: 'Start race' })
   await expect(start).toBeVisible()
   await expect(page.locator('.leaderboard__best')).toHaveText('00:15.000')
@@ -56,7 +56,7 @@ test('a signed-in player who never drives gets a DNF, and pause and replay prese
 
 test('a guest who brakes halfway and stays stopped is listed as DNF', async ({ page }) => {
   const api = await mockSupabase(page)
-  await page.goto('/')
+  await page.goto('./')
   const start = page.getByRole('button', { name: 'Start race' })
   await expect(start).toBeVisible({ timeout: 15_000 })
   await start.click()
@@ -75,7 +75,7 @@ test('a guest who brakes halfway and stays stopped is listed as DNF', async ({ p
 
 test('a late fourth-place finish saves the valid time and keeps a faster historical best', async ({ page }) => {
   const api = await mockSupabase(page, true, { historicalBestMs: 15_000, failFirstSave: false })
-  await page.goto('/')
+  await page.goto('./')
   const start = page.getByRole('button', { name: 'Start race' })
   await expect(start).toBeVisible({ timeout: 15_000 })
   await start.click()
