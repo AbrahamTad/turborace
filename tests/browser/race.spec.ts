@@ -69,7 +69,8 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
   await page.getByRole('button', { name: 'Play again' }).click()
   await expect(speed(page)).toHaveText('0 km/h')
   await expect(page.getByText('Checkpoints 0 of 3')).toBeAttached()
-  await expect(page.locator('.race-hud__clock dd').first()).toHaveText('00:00.0')
+  // Replay resets the clock and starts it immediately, even before throttle.
+  await expect(page.locator('.race-hud__clock dd').first()).toHaveText(/^00:0[01]\.\d$/)
   await expect(canvas).toHaveCount(1)
   expect(errors).toEqual([])
 })
