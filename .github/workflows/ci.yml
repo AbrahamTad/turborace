@@ -30,7 +30,27 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - name: Build without embedding extra environment variables
+        env:
+          VITE_SUPABASE_SECRET_KEY: turborace-unused-ci-marker
+        run: |
+          npm run build
+          if grep -rqF "$VITE_SUPABASE_SECRET_KEY" dist; then
+            echo "::error::An extra Supabase environment variable reached the build."
+            exit 1
+          fi
+      - name: Reject a private key in frontend configuration
+        env:
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_secret_ci_fixture
+        run: |
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if npm run build >"$log" 2>&1 ||
+             ! grep -qF 'Use a Supabase publishable or legacy anon key' "$log" ||
+             grep -qF "$VITE_SUPABASE_PUBLISHABLE_KEY" "$log"; then
+            echo "::error::Expected the build to reject the fixture key without printing it."
+            exit 1
+          fi
 
   browser:
     name: Chromium browser tests
