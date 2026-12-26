@@ -44,7 +44,7 @@ The local Supabase project serves development data and uses Mailpit for confirma
 GitHub Pages is the simplest fit for this public repository. React, Vite and Phaser produce static files in `dist/`, and GitHub can serve them without a game server. Supabase serves accounts and data separately. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 1. After PR review and approval to publish, open **Settings → Pages** and select **GitHub Actions** as the source. Restrict the `github-pages` environment to `main`.
-2. Under **Settings → Secrets and variables → Actions → Variables**, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the hosted project's public values.
+2. Under **Settings → Secrets and variables → Actions → Secrets**, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the hosted project's public values. GitHub masks these inputs in its logs. Both values are visible in the published frontend.
 3. Set the repository variable `ENABLE_PAGES_DEPLOYMENT` to `true` only when ready to publish. Run **TurboRace CI** from `main`. Future pushes to `main` can publish with the same checks. Clear the variable to pause future releases.
 4. Open the published URL from the deployment job. Start a guest race and check that the assets load. Create a test account, follow the confirmation email back to the game, sign in, finish a race and check the saved result and public leaderboard. Open the Admin URL with a regular player and check that access is denied. Verify authorized access separately with a verified Admin or Owner. [Admin guide](admin.md)
 

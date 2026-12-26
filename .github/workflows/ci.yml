@@ -102,8 +102,8 @@ jobs:
       - name: Build the Pages site with public Supabase configuration
         if: env.PUBLISH_PAGES == 'true'
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [[ "$VITE_SUPABASE_URL" != https://* || ! "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[a-zA-Z0-9_-]+$ ]]; then
             echo "::error::Set the HTTPS Supabase project URL and publishable key before deploying."
