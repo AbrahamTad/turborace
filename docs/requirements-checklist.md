@@ -1,8 +1,8 @@
-# TurboRace – kravchecklista för G och VG
+# TurboRace – detaljerade projektbevis
 
-Checklistan följer projektets V1–V3-plan och GitHub-ärenden. Indelningen i G och VG är ett arbetsunderlag för redovisningen. Skolans formella betygsmatris finns inte bland projektkällorna. En bock betyder att det finns projektbevis för raden. Öppna delar har egna rader. [Förstudie och avgränsning](https://github.com/AbrahamTad/turborace/blob/14f89b940ba88f40068b6d3555ec4aa02304be29/docs/research-and-scope.md), [Issue #17](https://github.com/AbrahamTad/turborace/issues/17)
+Skolans formella G/VG-checklista finns direkt i [README](../README.md#betygskriterier). Den här sidan kompletterar checklistan med projektbevis från V1–V3-planen och GitHub-ärenden. En bock här betyder att den enskilda projektaktiviteten har dokumenterat bevis, inte att hela betygskriteriet är uppfyllt. Öppna delar har egna rader. [Förstudie och avgränsning](https://github.com/AbrahamTad/turborace/blob/14f89b940ba88f40068b6d3555ec4aa02304be29/docs/research-and-scope.md), [Issue #17](https://github.com/AbrahamTad/turborace/issues/17)
 
-## G – grundspel och webbfunktioner
+## Grundspel och webbfunktioner
 
 - [x] Förstudie med målgrupp, två referensspel och avgränsning. [Issue #1](https://github.com/AbrahamTad/turborace/issues/1), [förstudie](https://github.com/AbrahamTad/turborace/blob/14f89b940ba88f40068b6d3555ec4aa02304be29/docs/research-and-scope.md)
 - [x] Figma-plan för meny, lopp, resultat och kontovyer. [Designplan och prototyp](figma-design.md), [PR #21](https://github.com/AbrahamTad/turborace/pull/21)
@@ -11,10 +11,10 @@ Checklistan följer projektets V1–V3-plan och GitHub-ärenden. Indelningen i G
 - [x] Mus, touch och responsiv layout. Kontrollerat med emulerad touch och mindre vyer i Chromium. [Styrning](https://github.com/AbrahamTad/turborace/pull/34), [layout](https://github.com/AbrahamTad/turborace/pull/39), [webbläsartester](../tests/browser/race.spec.ts)
 - [x] Supabase Auth och PostgreSQL med e-postbekräftelse, profil och inställningar. CRUD visas genom registrering, läsning och uppdatering av egna uppgifter samt behörig radering av konton och resultat. [Auth och databas](https://github.com/AbrahamTad/turborace/pull/25), [profil och inställningar](https://github.com/AbrahamTad/turborace/pull/38), [Admin-behörigheter](admin.md#permissions)
 - [x] Sparade lopp, personbästa och publik topplista. [PR #37](https://github.com/AbrahamTad/turborace/pull/37), [SQL-test för resultat](../supabase/tests/race_results.test.sql)
-- [x] README med lokal installation och verifieringskommandon samt slutrapport med engelsk sammanfattning. [README](../README.md), [examensrapport](exam-report.md)
+- [x] README med lokal installation och verifieringskommandon samt rapportutkast med engelsk sammanfattning. [README](../README.md), [examensrapport](exam-report.md)
 - [ ] Testa ett publicerat bygge och lägg till den verifierade länken. Publicering återstår. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16), [Issue #17](https://github.com/AbrahamTad/turborace/issues/17)
 
-## VG – fördjupning och verifiering
+## Fördjupning och verifiering
 
 - [x] Delat tillstånd i Zustand mellan kontoflöden, React-vyer och Phaser. [PR #26](https://github.com/AbrahamTad/turborace/pull/26), [tillståndslagret](../src/gameStore.ts)
 - [x] AI med filbyten och inbromsning, kontakt med återhämtning samt regler för DNF och giltig fjärdeplats. [Trafiktester](../tests/unit/traffic.test.ts), [simuleringstester](../tests/unit/race-simulation.test.ts), [Chromium-scenarier](../tests/browser/race-completion.spec.ts)
