@@ -19,5 +19,11 @@ export default defineConfig(({ mode }) => {
     throw new Error('Use a Supabase publishable or legacy anon key in VITE_SUPABASE_PUBLISHABLE_KEY.')
   }
 
-  return { plugins: [react()] }
+  return {
+    plugins: [react()],
+    resolve: {
+      // The race uses its own physics and has no dependency on Phaser's Matter plugin.
+      alias: [{ find: /^phaser$/, replacement: 'phaser/dist/phaser-arcade-physics.js' }],
+    },
+  }
 })
