@@ -25,7 +25,7 @@ The game works as a guest. To enable accounts, copy `.env.example` to `.env.loca
 1. Start Docker and run `npx supabase@3.5.0 start`.
 2. Put the local API URL and publishable key in `.env.local`. Run `npm run dev` on port 5173.
 3. Use Mailpit at `http://127.0.0.1:54324` to confirm your signup email.
-4. Run `npx supabase@3.5.0 test db` to check permissions.
+4. Run `npm run test:db` to check permissions in a disposable database.
 
 ### Hosted setup
 
@@ -53,11 +53,15 @@ After a race, the leaderboard names the winner, including computer-controlled dr
 
 The server enforces account ownership and rejects malformed submissions and times below 14 seconds. The browser simulates the race and measures its time, so a modified client can fabricate a plausible submission. The leaderboard is suitable for casual play.
 
-Apply migrations to an existing local database with `npx supabase@3.5.0 db push --local`. Use a fresh test database for `npx supabase@3.5.0 test db` because the SQL fixtures expect an empty starting dataset.
+Apply migrations to an existing local database with `npx supabase@3.5.0 db push --local`.
 
 ## Admin dashboard
 
 See the [Admin dashboard guide](docs/admin.md) for permissions, promoting a verified account, and verifying moderation locally.
+
+## Testing and performance
+
+See the [Issue #15 test and performance report](docs/testing-performance.md) for the automated checks, browser coverage and benchmark results.
 
 ## Planned technologies
 - React
