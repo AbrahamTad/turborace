@@ -27,19 +27,7 @@ The game works as a guest. To enable accounts, copy `.env.example` to `.env.loca
 3. Use Mailpit at `http://127.0.0.1:54324` to confirm your signup email.
 4. Run `npm run test:db` to check permissions in a disposable database.
 
-### Hosted setup
-
-1. Create a Supabase project and copy its URL and publishable key from the Connect panel into `.env.local`.
-2. Run the following to apply the database migration.
-
-   ```sh
-   npx supabase@3.5.0 login
-   npx supabase@3.5.0 link --project-ref YOUR_PROJECT_REF
-   npx supabase@3.5.0 db push --remote
-   ```
-
-3. In Auth settings, enable email signup and confirmation. Set the Site URL to your game and allow `http://localhost:5173/` for testing.
-4. Restart Vite. To send emails outside your project team, set up a mail provider. [Custom SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp)
+For a hosted game and database, see the [CI and deployment guide](docs/ci-deployment.md).
 
 Signing up creates a private profile and default settings. Open **My Profile** to save or clear your public display name. Open **Settings** to save sound and preferred driving controls or restore the defaults of sound on and keyboard controls. Changes are saved to the signed-in account.
 
@@ -64,6 +52,8 @@ See the [Admin dashboard guide](docs/admin.md) for permissions, promoting a veri
 ## Testing and performance
 
 See the [Issue #15 test and performance report](docs/testing-performance.md) for the automated checks, browser coverage and benchmark results.
+
+GitHub runs these checks on pull requests. The [CI and deployment guide](docs/ci-deployment.md) explains the results and the release process.
 
 ## Planned technologies
 - React
