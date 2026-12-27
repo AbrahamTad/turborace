@@ -40,14 +40,27 @@ async function measure(url) {
         observer.disconnect()
         const benchmark = window.raceBenchmark
         benchmark.readyMs = performance.now()
-        benchmark.renderer = contexts.get(document.querySelector('.game__mount canvas'))
         benchmark.menuImage = menuImage.decode().then(() => performance.now())
       })
       observer.observe(document, { childList: true, subtree: true })
 
+      const benchmark = window.raceBenchmark
+      document.addEventListener('click', event => {
+        if (event.target instanceof Element && event.target.closest('button')?.textContent === 'Start race') {
+          benchmark.startMs = performance.now()
+        }
+      }, { capture: true })
+      const trackObserver = new MutationObserver(() => {
+        const canvas = document.querySelector('.race--running .game__mount canvas')
+        if (!canvas) return
+        trackObserver.disconnect()
+        benchmark.trackMs = performance.now()
+        benchmark.renderer = contexts.get(canvas)
+      })
+      trackObserver.observe(document, { childList: true, subtree: true })
+
       // Phaser 3.90's TimeStep reschedules its own RAF callback. Record that
       // callback's cadence and synchronous update/render submission time.
-      const benchmark = window.raceBenchmark
       let active
       let recurring
       window.requestAnimationFrame = callback => {
@@ -81,11 +94,12 @@ async function measure(url) {
       return { readyMs, menuImageMs: await menuImage }
     })
     await page.getByRole('button', { name: 'Start race' }).click()
+    await page.getByRole('button', { name: 'Pause' }).waitFor()
     await page.keyboard.down('ArrowUp')
     await page.waitForFunction(() => Number.parseInt(
       document.querySelector('.race-hud__speed dd')?.textContent ?? '', 10,
     ) > 25)
-    const { frames, renderer } = await page.evaluate(async duration => {
+    const { frames, renderer, startMs, trackMs } = await page.evaluate(async duration => {
       const benchmark = window.raceBenchmark
       benchmark.recording = true
       await new Promise(resolve => setTimeout(resolve, duration))
@@ -99,7 +113,7 @@ async function measure(url) {
     }
     const cpu = frames.map(([, duration]) => duration)
     return {
-      ...loading, renderer: renderer ?? 'canvas or undetected',
+      ...loading, trackMs, clickToTrackMs: trackMs - startMs, renderer: renderer ?? 'canvas or undetected',
       fps: 1000 * intervals.length / intervals.reduce((total, interval) => total + interval, 0),
       frameP50: percentile(intervals, 0.5), frameP95: percentile(intervals, 0.95),
       cpuP50: percentile(cpu, 0.5), cpuP95: percentile(cpu, 0.95),

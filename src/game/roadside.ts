@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { trackOffset } from './race'
+import { assets, roadsideKeys } from './raceAssets'
 import {
   CAMERA_HEIGHT, CAMERA_LAG, CAMERA_LATERAL, FOCAL_LENGTH, GUARDRAIL_OFFSET,
   HORIZON, roadVisibility, VIEW_HEIGHT, VIEW_WIDTH, type RoadEdge,
@@ -8,13 +9,13 @@ import {
 const GROUND_TOP = HORIZON - 18
 const GROUND_HEIGHT = VIEW_HEIGHT - GROUND_TOP
 const GROUND = 'roadside-ground'
-const GRAVEL = 'roadside-gravel'
-const FOREST_FLOOR = 'roadside-forest-floor'
-const MEADOW_FLOOR = 'roadside-meadow-floor'
-const PINES = { key: 'roadside-pines', width: 16, setback: 16, innerEdge: 0.13 }
-const ROCK_BANK = { key: 'roadside-rock-bank', width: 23, setback: 15, innerEdge: 0.1 }
-const LEAFY_TREES = { key: 'roadside-leafy-trees', width: 23, setback: 15, innerEdge: 0.14 }
-const BRUSH = { key: 'roadside-brush', width: 13, setback: 13.5, innerEdge: 0.22 }
+const GRAVEL = roadsideKeys.gravel
+const FOREST_FLOOR = roadsideKeys.forest
+const MEADOW_FLOOR = roadsideKeys.meadow
+const PINES = { key: roadsideKeys.pines, width: 16, setback: 16, innerEdge: 0.13 }
+const ROCK_BANK = { key: roadsideKeys.rock, width: 23, setback: 15, innerEdge: 0.1 }
+const LEAFY_TREES = { key: roadsideKeys.trees, width: 23, setback: 15, innerEdge: 0.14 }
+const BRUSH = { key: roadsideKeys.brush, width: 13, setback: 13.5, innerEdge: 0.22 }
 const SURFACES = [GRAVEL, FOREST_FLOOR, MEADOW_FLOOR]
 const PROPS = [PINES, ROCK_BANK, LEAFY_TREES, BRUSH]
 const GROUND_SCALE = 0.5
@@ -42,7 +43,7 @@ function roadsideSection(offset: number) {
 export function preloadRoadside(scene: Phaser.Scene) {
   for (const key of [...SURFACES, ...PROPS.map(prop => prop.key)]) {
     if (!scene.textures.exists(key) && !scene.textures.exists(`${key}-blended`)) {
-      scene.load.image(key, `${import.meta.env.BASE_URL}assets/${key}.webp`)
+      scene.load.image(key, `${assets}${key}.webp`)
     }
   }
 }

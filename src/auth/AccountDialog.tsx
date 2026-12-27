@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { defaultPlayerSettings, useGameStore, type PlayerSettings } from '../gameStore'
 import type { AccountView } from './AccountMenu'
-import { supabase } from './supabase'
+import { useSupabase } from './supabase'
 
 const titles = { login: 'Log In', register: 'Create Account', profile: 'My Profile', settings: 'Settings' }
 
@@ -38,7 +38,7 @@ function AuthForm({ view, onView, onClose, client, busy, setBusy }: Pick<Props, 
     try {
       if (view === 'register') {
         const { data, error } = await client.auth.signUp({
-          email, password, options: { emailRedirectTo: new URL('/', window.location.origin).href },
+          email, password, options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
         })
         if (error) setError('Could not create your account. Check your email and try another password.')
         else if (data.session) onClose()
@@ -202,6 +202,7 @@ function PreferencesForm({ view, client, user, name, settings, busy, setBusy }: 
 }
 
 export function AccountDialog(props: Props) {
+  const supabase = useSupabase()
   const { view } = props
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)

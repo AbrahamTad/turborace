@@ -39,3 +39,11 @@ The fixes cover keyboard operation and focus order (2.1.1, 2.4.3, 2.4.7), skippi
 - Zoom and narrow layouts were exercised in Chromium. Pinch gestures and screen-reader navigation still need checks on physical iOS and Android devices.
 - The Phaser track is visual. The audit checked keyboard driving and the HTML HUD around it. Driving without sight and formal flash-threshold testing of the canvas remain unverified.
 - An automated scan covers the state open at the time. This audit records the checks performed and leaves full WCAG conformance unverified.
+
+## Lighthouse and WCAG 2.2 follow-up
+
+The local production homepage scored 100 for Accessibility in each of the three mobile and three desktop Lighthouse runs. The keyboard checks cover the skip link, Start race, Pause, Resume, the focused results heading and recovery from an engine download failure. During the first load, the Start race button retains focus and the live status announces progress. The race toolbar receives focus when play starts. The hero has text describing the scene, and the repeated backgrounds and driver illustrations remain decorative. [Navigation results and method](testing-performance.md#lighthouse-optimization)
+
+The existing in-race touch buttons are at least 48 CSS pixels tall by design. The browser tests check measured targets at 320 px portrait and 844 × 390 landscape, with the control in the viewport. The focus sequence, status messages, contrast samples, native sign-in dialog, standings list and labeled leaderboard table were reviewed in Chromium. The menu and HUD axe scans include WCAG 2.2 AA rules and reported zero violations. The results Snapshot scored 100 for Accessibility. The lowest sampled menu heading contrast was 7.41:1 and menu description contrast was 10.24:1 at the three checked layouts. [WCAG 2.2](https://www.w3.org/TR/2023/REC-WCAG22-20231005/)
+
+Physical-device gestures, audible screen-reader announcements, visual canvas flash thresholds and driving without sight remain open. The browser checks and Lighthouse scores cover the tested states and do not establish full WCAG 2.2 AA conformance.

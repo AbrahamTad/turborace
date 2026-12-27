@@ -42,7 +42,6 @@ export class RacingScene extends Phaser.Scene {
   create() {
     this.resetGrid()
     const store = useGameStore.getState()
-    store.restartRace()
     this.raceVersion = useGameStore.getState().raceVersion
     this.sound.mute = store.playerSettings?.sound_enabled === false
     const unsubscribe = useGameStore.subscribe((current, previous) => {

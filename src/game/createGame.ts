@@ -11,6 +11,8 @@ export function createGame(parent: HTMLElement, heldControls: ReadonlySet<Drivin
     width: VIEW_WIDTH,
     height: VIEW_HEIGHT,
     backgroundColor: '#0f172b',
+    // Match the image preloads so Phaser can reuse their responses.
+    loader: { imageLoadType: 'HTMLImageElement' },
     // Fit the game into the React layout while keeping its proportions.
     scale: {
       mode: Phaser.Scale.FIT,

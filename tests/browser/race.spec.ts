@@ -10,7 +10,7 @@ const speedNumber = async (page: Page) => Number.parseInt(await speed(page).inne
 
 async function checkAccessibility(page: Page) {
   const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(violations).toEqual([])
 }
 
@@ -20,14 +20,16 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   const canvas = page.locator('.game__mount canvas')
-  await expect(canvas).toHaveCount(1)
   await expect(startRace(page)).toBeVisible()
+  await expect(canvas).toHaveCount(0)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
   await expect(startRace(page)).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused()
+  await expect(canvas).toHaveCount(1)
 
   await page.keyboard.down('ArrowUp')
   await expect.poll(() => speedNumber(page)).toBeGreaterThan(35)
@@ -193,4 +195,50 @@ test.describe('mobile Chromium', () => {
     }
     await checkAccessibility(page)
   })
+})
+
+test('defers race assets and keeps keyboard focus on recovery when the engine fails to load', async ({ page }) => {
+  await mockSupabase(page)
+  const engineRequests: string[] = []
+  await page.route('**/assets/createGame-*.js', route => {
+    engineRequests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/')
+  await expect(page.getByText('No race times have been saved yet.')).toBeVisible()
+  expect(engineRequests).toEqual([])
+  await startRace(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Could not load the track. Reload the page to try again.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reload game' })).toBeFocused()
+  await expect(page.locator('.game__mount canvas')).toHaveCount(0)
+  expect(engineRequests).toHaveLength(1)
+
+  await page.unroute('**/assets/createGame-*.js')
+  await page.keyboard.press('Enter')
+  await expect(startRace(page)).toBeVisible()
+  await startRace(page).click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused()
+})
+
+test('admin has a noindex entry and denies access after a player logs in', async ({ page }) => {
+  await mockSupabase(page)
+  const response = await page.goto('/admin/')
+  expect(await response?.text()).toContain('<meta name="robots" content="noindex"')
+  await expect(page.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible()
+  await page.getByRole('button', { name: 'Log In' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Email')).toBeFocused()
+  await dialog.getByLabel('Email').fill('driver@example.test')
+  await dialog.getByLabel('Password').fill('fixture-password')
+  await dialog.getByRole('button', { name: 'Log In' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('This account does not have Admin access.')).toBeVisible()
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
+
+  const account = page.getByRole('button', { name: /Fixture driver.*account options/ })
+  await account.click()
+  await page.getByRole('button', { name: 'Log Out' }).click()
+  await expect(page.getByRole('button', { name: 'Account options' })).toBeFocused()
+  await expect(page.getByText('Sign in with an Admin or Owner account.')).toBeVisible()
 })

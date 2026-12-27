@@ -54,6 +54,19 @@ export async function mockSupabase(
       route.fulfill({ json, status, headers: { 'access-control-allow-origin': '*' } })
     const body = request.method() === 'POST' ? request.postDataJSON() : undefined
     switch (pathname) {
+      case '/auth/v1/token':
+        if (body?.email !== user.email || body?.password !== 'fixture-password') {
+          return reply({ message: 'Invalid login credentials' }, 400)
+        }
+        return reply({
+          user,
+          access_token: 'fixture-access',
+          refresh_token: 'fixture-refresh',
+          token_type: 'bearer',
+          expires_in: 3600,
+        })
+      case '/auth/v1/logout':
+        return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
       case '/rest/v1/rpc/current_account_role':
         return reply('player')
       case '/rest/v1/profiles':

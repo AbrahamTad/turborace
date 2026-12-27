@@ -94,15 +94,15 @@ Enable email signup and confirmation. Set the Auth Site URL to the intended app 
 | `npm run test:db` | Real migrations, RLS and database functions in disposable Docker containers |
 | `npm run build` then `npm run preview` | Build and preview `dist/` locally |
 
-See [testing and performance](docs/testing-performance.md) for the automated coverage, measured startup results and benchmark conditions.
+The local production build reached median Lighthouse Performance scores of 97 on mobile and 100 on desktop. Accessibility, Best Practices and SEO scored 100 on both. See the [audit results, test coverage and benchmark conditions](docs/testing-performance.md#lighthouse-optimization).
 
 ## Deployment and known limitations
 
-- **Public deployment / deployad sida:** not yet published or verified. The planned GitHub Pages address is `https://abrahamtad.github.io/turborace/`. Do not treat it as a live URL until the deployment succeeds and the game can be opened there. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16) and [PR #42](https://github.com/AbrahamTad/turborace/pull/42) track CI and release work. A static host must support direct visits to `/admin`.
+- **Public deployment / deployad sida:** not yet published or verified. The planned GitHub Pages address is `https://abrahamtad.github.io/turborace/`. Do not treat it as a live URL until the deployment succeeds and the game can be opened there. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16) and [PR #42](https://github.com/AbrahamTad/turborace/pull/42) track CI and release work. A static host must serve the admin entry on direct visits to `/admin/` and handle `/admin` as a redirect or an SPA fallback.
 - Supabase checks the session and result format, and accepts each race UUID once. The browser simulates the race and supplies its time, so a modified client can submit a fabricated plausible time. The rankings are for casual play.
 - The sound preference is saved and controls Phaser mute. The current game has no audio assets.
 - The [WCAG audit](docs/accessibility-audit.md) records keyboard, contrast, zoom and automated checks. Screen-reader use, physical phone checks and formal canvas flash testing remain open. The track is visual.
-- Vite still warns about the size of the lazy Phaser chunk. The benchmark measured startup in software Canvas on one machine. Hardware-accelerated and physical phone performance remain unmeasured.
+- Vite still warns about the 1.10 MB Phaser chunk. The browser requests it when the first race starts. Physical phone and hardware-accelerated performance remain unmeasured.
 
 
 ## Betygskriterier

@@ -116,3 +116,124 @@ The earlier benchmark figures on this page describe the startup changes. This fo
 - `npm test` passed 28 unit tests. The cutoff and finish-line timing checks use deterministic simulation steps.
 - All seven Chromium scenarios passed across the final run and targeted rerun. The full run logged a game-start timeout in the guest case and exposed a replay assertion that expected the clock to stay at exactly zero. Both scenarios passed on rerun after the replay assertion was updated.
 - `npm run test:db` passed all 155 Supabase assertions in a disposable database.
+
+## Lighthouse optimization
+
+The optimization brief uses Issue #17 as its reference. [GitHub Issue #17](https://github.com/AbrahamTad/turborace/issues/17) is the original documentation and hand-in issue. The performance comparison starts at commit `c1b8cd2`.
+
+### Method
+
+Use the production build and verify that the strict preview on port 4180 serves TurboRace. The measurements use Lighthouse 13.3.0 with Playwright's Chromium 161.0.8219.4 and Lighthouse's built-in mobile and desktop simulated throttling in headless mode. Each median uses three cold Navigation runs per device and build. Timespan covers starting and driving a race. Snapshot inspects the results after a valid keyboard finish. [Lighthouse modes](https://developer.chrome.com/docs/devtools/lighthouse)
+
+```sh
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4180 --strictPort
+```
+
+With `CHROME_PATH` set to the Chromium executable, run the following in a separate terminal for each build. Use `STAGE=before` for the baseline and `STAGE=after` for the optimized build.
+
+```sh
+STAGE=after
+mkdir -p "lighthouse-reports/$STAGE"
+for run in 1 2 3; do
+  npx --yes lighthouse@13.3.0 http://127.0.0.1:4180/ --chrome-flags="--headless --no-sandbox" \
+    --output=json --output=html --output-path="lighthouse-reports/$STAGE/mobile-$run" --save-assets
+  npx --yes lighthouse@13.3.0 http://127.0.0.1:4180/ --preset=desktop --chrome-flags="--headless --no-sandbox" \
+    --output=json --output=html --output-path="lighthouse-reports/$STAGE/desktop-$run" --save-assets
+done
+```
+
+The local `lighthouse-reports/` directory holds the reports, Treemap data, traces and network evidence. The HTML reports open directly in a browser. The JSON reports include `script-treemap-data` and the audit metrics. Authorization and cookie headers and credential strings are redacted in the saved evidence.
+
+### Root causes and changes
+
+| Evidence | Change |
+| --- | --- |
+| The first menu appeared only after Phaser loaded, decoded textures and initialized the scene. The baseline desktop Treemap attributed about 761 kB of unused JavaScript to the 1.10 MB game chunk and 319 kB to the entry chunk. A baseline mobile trace attributed about 6.6 s of script execution to the Phaser chunk. | `GameCanvas.tsx` and `RacingScene.ts` move the start transition to the menu action. The app renders the menu immediately and starts Phaser after activation. `raceAssets.ts`, `createGame.ts`, `raceImages.ts` and `roadside.ts` load track textures alongside the engine after activation. Playback and replay share the live scene. |
+| The 1.44 MB menu image was discovered after the scene was ready. The mobile audit estimated about 1,343 KiB in image-delivery savings. | `RaceScreen.tsx`, `race.ts`, `index.html` and `public/assets/` use width variants, a responsive preload, high priority for the menu image and lazy loading for results art and thumbnails. The three active road backgrounds now serve cropped scenery strips. |
+| Account code, Supabase SDK and admin styles shared the public entry bundle. | `App.tsx`, `auth/`, `Leaderboard.tsx`, `useRaceResultSaving.ts`, `AdminPage.tsx` and `vite.config.ts` keep the admin chunk out of the public homepage and let the configured SDK load after the first render. Race ownership still waits for the account session. |
+| The initial document was empty, the styles also contained admin UI, and Fontsource bundled WOFF fallback files. | `index.html` and `account.css` show the site brand before React loads. `main.tsx`, `fonts.css` and `styles.css` retain the existing typefaces and layout using the existing Latin WOFF2 assets. |
+| A favicon 404 failed Best Practices. A missing meta description and an HTML response at `/robots.txt` failed SEO. | `index.html`, `admin/index.html`, `public/favicon.ico` and `public/robots.txt` add public descriptions, Open Graph title and description, a real robots file and a static `noindex` admin entry. A client-side tag covers direct admin URLs handled by an SPA fallback. |
+| Gameplay startup and homepage rendering were measured as one event. | `scripts/benchmark-race.mjs` reports menu readiness, image decoding, click-to-track delay and navigation-to-track delay alongside gameplay frame timing. `tests/browser/` covers the deferred game, keyboard recovery, authentication and admin denial. |
+| Hand-in material needed updated evidence. | `README.md`, the exam report, requirements checklist and accessibility audit link the verified measurements and limitations. `.gitignore` keeps raw browser evidence local. |
+
+### Navigation results
+
+| Measure | Mobile before | Mobile after | Desktop before | Desktop after | Target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Performance | 42 | **97** | 57 | **100** | ≥90 |
+| Accessibility | 100 | **100** | 100 | **100** | 100 |
+| Best Practices | 96 | **100** | 96 | **100** | 100 |
+| SEO | 83 | **100** | 83 | **100** | 100 |
+| First Contentful Paint | 1.77 s | **1.47 s** | 0.41 s | **0.36 s** | ≤1.8 s |
+| Largest Contentful Paint | 22.47 s | **2.26 s** | 3.87 s | **0.61 s** | ≤2.5 s |
+| Total Blocking Time | 3,008 ms | **131 ms** | 524 ms | **0 ms** | ≤200 ms |
+| Cumulative Layout Shift | 0.011 | **0.011** | 0.005 | **<0.001** | ≤0.1 |
+| Speed Index | 4.40 s | **1.47 s** | 1.26 s | **0.39 s** | — |
+
+The brief's earlier Performance scores were 39 mobile and 49 desktop. The table uses the reproduced baseline from the same Lighthouse version and browser as the optimized runs. Optimized mobile Performance ranged from 95 to 97 and LCP ranged from 2.26 to 2.67 seconds. The mobile LCP target was met at the median. Navigation gives lab measurements of LCP and CLS. It cannot provide field INP.
+
+Lighthouse identified the hero as LCP and verified both early discovery and high fetch priority. The cold mobile request used the 864 px variant and the desktop request used the 1,152 px variant. The trace showed one hero request and zero Phaser, track texture or Admin UI requests on the initial homepage. The guest leaderboard used one RPC with its browser CORS preflight. The simulated mobile render-blocking CSS estimate was 150 ms in both builds. The desktop audit cleared. Image-delivery estimates fell from about 1,343 to 26 KiB on mobile and from 1,300 to 23 KiB on desktop. The chosen compression retains detail in the painted scenery.
+
+### Asset sizes
+
+Vite reports decimal kB. Homepage JavaScript totals include all initial requests with local Supabase enabled. Texture sizes are file bytes before transport compression. The menu source was a lossless WebP. The new width variants use high-quality lossy WebP and preserve the original crop and aspect ratio. The three cropped road backgrounds serve the existing horizon blend. Transparent vehicle and roadside artwork keeps its original alpha.
+
+| Asset | Before | After |
+| --- | ---: | ---: |
+| Hero selected by Lighthouse mobile | 1,435.78 kB | 85.47 kB |
+| Hero selected by Lighthouse desktop | 1,435.78 kB | 127.87 kB |
+| First-race textures | 1,869.39 kB | 1,308.38 kB |
+| Entry JavaScript | 484.55 kB (138.56 kB gzip) | 256.37 kB (80.41 kB gzip) |
+| JavaScript requested by configured homepage | 1,588.18 kB | 475.26 kB |
+| Phaser and game JavaScript | 1,103.62 kB (293.26 kB gzip) | 1,103.53 kB (293.28 kB gzip) |
+| Main stylesheet | 19.60 kB (4.84 kB gzip) | 15.13 kB (3.97 kB gzip) |
+| Full production directory | 5,593.31 kB | 4,030.96 kB |
+
+The public entry shrank 47%. The configured homepage requests 70% less JavaScript and transfers about 301 kB in the representative mobile run, down from 3.82 MB. The optional WOFF files accounted for 80.77 kB in the baseline build. Chromium selected WOFF2 in both builds. Vite tree-shakes the ES modules and loads the prebundled Phaser Arcade distribution as a unit. The split build contains 1,590.60 kB of total JavaScript versus 1,588.18 kB in the baseline. The 1.10 MB Phaser payload still triggers Vite's normal size warning and is fetched on the first Start race action.
+
+### Gameplay trace and visual comparison
+
+The optimized-build Timespan captured a cold Start race action and six seconds of keyboard driving in Chromium's software Canvas renderer. It reported 170 ms lab interaction latency, 690 ms total blocking time and CLS below 0.001. Its two longest tasks were 482 ms and 246 ms, both attributed to the game chunk near startup. The trace also recorded two later game tasks over 50 ms. The Navigation targets measure the public menu and the Timespan exposes the remaining cost of the first race.
+
+The results Snapshot reported 100 for Accessibility, Best Practices and SEO. Its Performance category consists of zero-weight diagnostics. The snapshot followed a valid keyboard finish and showed the focused results heading and four drivers with artwork. The browser recorded successful leaderboard requests and zero page errors. The track textures each returned one full response on the first race, with later conditional requests for reused standings artwork.
+
+I compared the before-and-after menu at 1280 × 800, 390 × 844 and 844 × 390. The hero, intro and action boxes matched at all three sizes. The optimized artwork preserved the framing and the pages fit each viewport. The lowest sampled contrast behind the menu heading was 7.41:1 and behind the description was 10.24:1 across those sizes. Screenshots, network data and the flow report are saved under `lighthouse-reports/`.
+
+### Paired race benchmark
+
+Three cold pairs per renderer compared the baseline on port 4181 against the optimized preview on port 4180. The order alternated. Chromium used a 1280 × 800 viewport, disabled the HTTP cache and simulated 40 ms latency with 10 Mbps down and 5 Mbps up. The script activates Start race once the menu image decodes, then samples eight seconds of Phaser frames after the car reaches 25 km/h. The WebGL context reported the SwiftShader software renderer.
+
+| Median | Canvas before | Canvas after | WebGL before | WebGL after |
+| --- | ---: | ---: | ---: | ---: |
+| Navigation to start button | 3.52 s | 0.43 s | 5.02 s | 0.45 s |
+| Navigation to decoded menu image | 5.32 s | 0.75 s | 6.64 s | 0.77 s |
+| Navigation to playable track | 5.62 s | 3.15 s | 6.81 s | 4.22 s |
+| First Start race activation to playable track | 27 ms | 2.29 s | 49 ms | 3.35 s |
+| Gameplay FPS | 31.9 | 32.7 | 8.6 | 8.6 |
+| Frame interval p95 | 50.0 ms | 50.0 ms | 150.0 ms | 133.4 ms |
+
+The full path from navigation to play was 44% faster in Canvas and 38% faster in software WebGL. The first activation takes longer because it now owns the cold engine and texture load. Restart and replay use the already loaded scene. The sample shows similar steady driving FPS, with substantially lower absolute FPS in software WebGL. Hardware performance and physical-device input latency remain unverified.
+
+### Verification and acceptance
+
+| Check | Result |
+| --- | --- |
+| TypeScript and production Vite build | Passed. Vite reports the Phaser chunk warning. |
+| Vitest | 28 tests passed across five files. Coverage includes collisions, traffic, timing, checkpoint and DNF rules, result eligibility and shared state. |
+| Playwright Chromium | Nine tests passed in one run. Coverage includes keyboard navigation, mouse and multitouch, portrait and landscape, finish and restart, engine-load recovery, save retry and personal best, profile and settings, account login and logout, admin denial and axe. |
+| Supabase pgTAP | 155 assertions passed across four suites in a disposable database. |
+| Browser with a disposable Supabase stack | Signup, email confirmation in Mailpit, login and logout, profile and settings across reload, a saved keyboard finish, public ranking, personal best across reload and Player denial on the admin URL all passed. |
+| Guest-only production build on a subpath | Guest driving and responsive artwork worked without Supabase. The admin HTML served `noindex` and displayed account unavailability. |
+| `npm audit` | Zero reported dependency vulnerabilities. |
+| ESLint and Cypress | The repository has no configuration or scripts for these checks. |
+
+The score and lab-metric targets pass at the requested medians on both devices. Authentication and data access were tested with the app, actual Supabase services and database policies. The local HTTP loopback passed Lighthouse's browser audits. Public HTTPS, production headers and the deployed origin's crawler behavior are outside this local result. The public homepage has a title, description, English language, viewport and Open Graph title and description. The admin path's HTML has `noindex`, and the account forms are dialogs. A production canonical URL, absolute Open Graph image URL and sitemap depend on having a verified public origin. A host that serves the application under a subpath controls the origin-level `robots.txt`.
+
+The `road-right-alt.webp` and `road-scurve.webp` source variants remain in the asset directory and did not appear in the network trace. The larger active roadside cutouts retain their transparent edges. Full WCAG 2.2 AA verification, screen-reader use, physical-device testing and production verification remain open. The repository has reproducible local audits. A Lighthouse CI gate and its thresholds can be evaluated against the eventual deployment workflow. [Accessibility checks and limitations](accessibility-audit.md#lighthouse-and-wcag-22-follow-up)
+
+Suggested commit message
+
+```text
+perf: defer Phaser startup and optimize the race menu
+```

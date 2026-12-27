@@ -22,6 +22,7 @@ Skolans formella G/VG-checklista finns direkt i [README](../README.md#betygskrit
 - [x] Dokumenterade WCAG 2.1 A/AA-förbättringar och kontroller för tangentbord, fokus, kontrast, statusmeddelanden och zoom. [PR #40](https://github.com/AbrahamTad/turborace/pull/40), [granskningsresultat](accessibility-audit.md#test-results)
 - [ ] Kontrollera fysisk iOS och Android, skärmläsare och visuella effekter i canvas. Full WCAG-överensstämmelse är ej verifierad. [Öppna tillgänglighetskontroller](accessibility-audit.md#checks-still-open)
 - [x] Automatiserade enhets-, webbläsar- och databastester samt dokumenterad före- och eftermätning av uppstarten. [PR #41](https://github.com/AbrahamTad/turborace/pull/41), [mätning och begränsningar](testing-performance.md#before-and-after)
+- [x] Dokumentera tre kalla Lighthouse-körningar per enhet före och efter optimering av den publika startsidan. [Lighthouse-resultat](testing-performance.md#lighthouse-optimization)
 - [ ] Mät spelprestanda på fysisk mobil och med hårdvaruacceleration. [Prestandabegränsningar](testing-performance.md#known-limitations)
 - [ ] CI och villkorad publicering på huvudgrenen. PR #42 dokumenterar sin CI-körning och ett avsiktligt fel som spärrade publicering. PR:n var öppen vid kontroll och livekontrollen återstår. [PR #42](https://github.com/AbrahamTad/turborace/pull/42), [avsiktligt fel](https://github.com/AbrahamTad/turborace/actions/runs/51980877700)
 - [x] Kort lärarpresentation och körschema för spel, profil, topplista, databas och Admin Dashboard. [Presentation och demo](exam-presentation.md)

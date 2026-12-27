@@ -61,9 +61,9 @@ export const START: RaceState = {
 export const PLAYER_CAR_FILE = 'player-car.webp'
 
 export const OPPONENTS = [
-  { name: 'Orange', image: 'opponent-orange.webp', distance: 0, lane: 0, topSpeed: 43 },
-  { name: 'Silver', image: 'opponent-silver.webp', distance: -5, lane: 2, topSpeed: 49 },
-  { name: 'Teal', image: 'opponent-teal.webp', distance: -2, lane: 1, topSpeed: 54 },
+  { name: 'Orange', image: 'opponent-orange.webp', imageHeight: 262, distance: 0, lane: 0, topSpeed: 43 },
+  { name: 'Silver', image: 'opponent-silver.webp', imageHeight: 360, distance: -5, lane: 2, topSpeed: 49 },
+  { name: 'Teal', image: 'opponent-teal.webp', imageHeight: 257, distance: -2, lane: 1, topSpeed: 54 },
 ]
 
 export interface RaceStanding {

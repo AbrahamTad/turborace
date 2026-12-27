@@ -60,6 +60,7 @@ test('a guest who brakes halfway and stays stopped is listed as DNF', async ({ p
   const start = page.getByRole('button', { name: 'Start race' })
   await expect(start).toBeVisible({ timeout: 15_000 })
   await start.click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused()
   await page.keyboard.down('ArrowUp')
   await expect(page.getByText('Checkpoints 2 of 3')).toBeAttached({ timeout: 40_000 })
   await page.keyboard.down('ArrowDown')

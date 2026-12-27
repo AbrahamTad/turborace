@@ -1,6 +1,7 @@
 import { useRef, type Ref } from 'react'
 import { useGameStore, type RacePhase } from '../gameStore'
 import { OPPONENTS, PLAYER_CAR_FILE } from './race'
+import { assets } from './raceAssets'
 import { formatTime, PLACES } from './RaceHud'
 
 interface RaceScreenProps {
@@ -10,16 +11,25 @@ interface RaceScreenProps {
   playerName?: string | null
   saveStatus?: 'saving' | 'saved' | 'failed'
   onRetry: () => void
+  onStart?: () => void
+  starting?: boolean
+  bootFailed?: boolean
 }
 
-const assets = `${import.meta.env.BASE_URL}assets/`
+const artSources = [480, 768, 864, 1152, 1536].map(width => `${assets}race-menu-${width}.webp ${width}w`).join(', ')
+// Keep the menu sizes in sync with the image preload in index.html.
+const artSizes = {
+  menu: '(max-width: 700px) and (orientation: portrait) calc(119vw - 28px), (max-width: 512px) calc(119vw - 28px), (max-width: 1120px) 94vw, 1056px',
+  paused: '(max-width: 700px) and (orientation: portrait) calc(119vw - 28px), (max-width: 512px) calc(119vw - 28px), (max-width: 1120px) 55vw, 606px',
+  finished: '(max-width: 460px) 427px, (max-width: 960px) 86vw, 864px',
+}
 const saveMessages = {
   saving: 'Saving race results…',
   saved: 'Race results saved.',
   failed: 'Some race results could not be saved.',
 }
 
-export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus, onRetry }: RaceScreenProps) {
+export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus, onRetry, onStart, starting, bootFailed }: RaceScreenProps) {
   const saveMessage = useRef<HTMLParagraphElement>(null)
   const raceMs = useGameStore(state => state.telemetry.raceMs)
   const finishTimeMs = useGameStore(state => state.finishTimeMs)
@@ -35,6 +45,7 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
   const driver = playerName?.trim() || (session && !session.user.is_anonymous ? 'Player' : 'Guest')
 
   const winner = standings[0].finished ? OPPONENTS[standings[0].racer - 1]?.name ?? driver : undefined
+  const menuAction = starting ? 'Loading game…' : bootFailed ? 'Reload game' : 'Start race'
   const resultSaveStatus = dnf ? undefined : saveStatus
 
   return (
@@ -51,7 +62,10 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
           </dl>
         )}
       </header>
-      <img className="race-screen__art" src={`${assets}race-menu.webp`} alt="" width="1536" height="864" />
+      <img className="race-screen__art" src={`${assets}race-menu-1152.webp`} srcSet={artSources} sizes={artSizes[phase]}
+        alt={phase === 'menu' ? 'Four race cars on a winding mountain pass' : ''}
+        width="1536" height="864" fetchPriority={phase === 'menu' ? 'high' : undefined}
+        loading={phase === 'menu' ? 'eager' : 'lazy'} decoding="async" />
       {finished && (
         <section className="race-screen__standings" aria-labelledby="race-standings-title">
           <h3 id="race-standings-title">Standings</h3>
@@ -61,7 +75,8 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
               return (
                 <li key={racer} className={racer === 0 ? 'race-screen__player' : undefined}>
                   <span className="race-screen__place">{crossedLine ? PLACES[index] : '—'}</span>
-                  <img src={assets + (opponent?.image ?? PLAYER_CAR_FILE)} alt="" />
+                  <img src={assets + (opponent?.image ?? PLAYER_CAR_FILE)} alt="" loading="lazy"
+                    width={opponent ? 384 : 288} height={opponent?.imageHeight ?? 216} />
                   <span className="race-screen__driver">{opponent?.name ?? driver}
                     {racer === 0 && <small> (you)</small>}
                   </span>
@@ -75,8 +90,14 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
       <div className="race-screen__actions">
         <div className="race-screen__buttons">
           <button ref={actionRef} className="race-button race-button--primary" type="button"
-            onClick={() => phase === 'paused' ? setPhase('running') : restartRace('running')}>
-            {{ menu: 'Start race', paused: 'Resume', finished: 'Play again' }[phase]}
+            aria-disabled={starting || undefined}
+            onClick={() => {
+              if (starting) return
+              if (phase === 'menu') onStart?.()
+              else if (phase === 'paused') setPhase('running')
+              else restartRace('running')
+            }}>
+            {{ menu: menuAction, paused: 'Resume', finished: 'Play again' }[phase]}
           </button>
           {phase === 'paused' && (
             <button className="race-button" type="button" onClick={() => restartRace('running')}>Restart race</button>

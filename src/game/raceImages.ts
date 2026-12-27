@@ -2,19 +2,18 @@ import type Phaser from 'phaser'
 import { curvatureAt, OPPONENTS, PLAYER_CAR_FILE, type RaceState } from './race'
 import { HORIZON, projectOpponent, VIEW_WIDTH, type RoadEdge } from './road'
 import type { CarPose } from './crashEffects'
+import { assets, sceneryKeys } from './raceAssets'
 
 export const PLAYER_CAR = 'player-car'
-const STRAIGHT = 'road-straight'
-const LEFT = 'road-left'
-const RIGHT = 'road-right'
+const { straight: STRAIGHT, left: LEFT, right: RIGHT } = sceneryKeys
 const OPPONENT_IMAGES = OPPONENTS.map(({ name, image }) => ({ key: `opponent-${name.toLowerCase()}`, file: image }))
 const IMAGES: { key: string; file: string; horizon?: number }[] = [
   { key: PLAYER_CAR, file: PLAYER_CAR_FILE },
   ...OPPONENT_IMAGES,
-  // Each scenery crop ends above the road in the original photo.
-  { key: STRAIGHT, file: 'road-straight.webp', horizon: 372 },
-  { key: LEFT, file: 'road-left.webp', horizon: 370 },
-  { key: RIGHT, file: 'road-right.webp', horizon: 344 },
+  // The source strips retain the pixels around the original crop and horizon.
+  { key: STRAIGHT, file: `${STRAIGHT}.webp`, horizon: 309 },
+  { key: LEFT, file: `${LEFT}.webp`, horizon: 309 },
+  { key: RIGHT, file: `${RIGHT}.webp`, horizon: 309 },
 ]
 const STRAIGHT_CURVE = 0.00015
 const FULL_TURN_CURVE = 0.001
@@ -27,7 +26,7 @@ export function preloadRaceImages(scene: Phaser.Scene) {
   // Load each supplied image once before drawing the race.
   for (const { key, file } of IMAGES) {
     if (!scene.textures.exists(key)) {
-      scene.load.image(`source-${key}`, `${import.meta.env.BASE_URL}assets/${file}`)
+      scene.load.image(`source-${key}`, assets + file)
     }
   }
 }
