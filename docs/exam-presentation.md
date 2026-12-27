@@ -1,12 +1,12 @@
-# TurboRace – lärarpresentation och live-demo
+# TurboRace – presentation och live-demo
 
 Planera **2 minuter presentation och 5 minuter demo**. Ha [rapporten](exam-report.md), [kravchecklistan](requirements-checklist.md) och [testresultaten](testing-performance.md) öppna.
 
 ## Presentation · 2 minuter
 
-| Tid | Visa | Säg |
+| Tid | Visa | Innehåll |
 | --- | --- | --- |
-| 0:00–0:25 | Startmenyn | Jag byggde TurboRace för att visa hur ett snabbt webbläsarspel och ett kontosystem kan fungera tillsammans. Man kan spela som gäst direkt. Ett konto gör att man kan spara sina tider. |
+| 0:00–0:25 | Startmenyn | TurboRace kombinerar ett snabbt webbläsarspel med ett kontosystem. Man kan spela som gäst direkt. Ett konto gör att man kan spara sina tider. |
 | 0:25–1:00 | [Spelvyn](../src/game/GameCanvas.tsx) och [Zustand-lagret](../src/gameStore.ts) | React visar menyer och HUD. Phaser ritar banan och driver loppet. TypeScript beskriver datan, och Zustand delar tillstånd mellan spel och gränssnitt. Supabase hanterar inloggningen och sparar uppgifter i PostgreSQL. |
 | 1:00–1:30 | Resultat- och behörighetsflödet | AI-bilarna försöker köra om och bromsar för trafik. Ett giltigt varv kräver tre kontrollpunkter. Databasen begränsar åtkomsten till privata uppgifter och kontrollerar Admin- och Owner-anrop. |
 | 1:30–2:00 | [Tester och prestanda](exam-report.md#tester-och-prestanda) | 28 enhetstester, sju Chromium-scenarier och 155 databaskontroller passerade. I den tidigare mätningen blev menybilden klar ungefär en sekund tidigare. Bildtiderna varierade. Publik driftsättning och tester med fysisk mobil och skärmläsare återstår. |
@@ -14,7 +14,7 @@ Planera **2 minuter presentation och 5 minuter demo**. Ha [rapporten](exam-repor
 ## Förbered lokalt
 
 1. Följ [README](../README.md#local-accounts-and-leaderboard) för Vite och Supabase. Använd en lokal testmiljö med fiktiva uppgifter. Kontrollera att meny och topplista laddar.
-2. Ha ett e-postbekräftat Player-testkonto. Ge det visningsnamnet `Demo Driver` före visningen. Kör och spara ett giltigt lopp som reserv. Öppna spelet utloggat i den profil som ska visas för läraren.
+2. Ha ett e-postbekräftat Player-testkonto. Ge det visningsnamnet `Demo Driver` före visningen. Kör och spara ett giltigt lopp som reserv. Öppna spelet utloggat i demoprofilen.
 3. Öppna en separat webbläsarprofil med ett redan behörigt lokalt Admin- eller Owner-testkonto. Kontrollera att **Admin Dashboard** går att öppna och att sökning hittar det fiktiva Player-kontot. Förbered dig på att visa sökning och att avbryta en bekräftelse.
 4. Öppna terminalen för den lokala testdatabasen. Supabase körs normalt i en container som heter `supabase_db_turborace`. Använd namnet för den faktiska teststacken om det skiljer sig. Förbered frågan nedan och kontrollera att den visar en testtid.
 

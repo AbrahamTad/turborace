@@ -1,6 +1,6 @@
 # TurboRace – detaljerade projektbevis
 
-Skolans formella G/VG-checklista finns direkt i [README](../README.md#betygskriterier). Den här sidan kompletterar checklistan med projektbevis från V1–V3-planen och GitHub-ärenden. En bock här betyder att den enskilda projektaktiviteten har dokumenterat bevis, inte att hela betygskriteriet är uppfyllt. Öppna delar har egna rader. [Förstudie och avgränsning](https://github.com/AbrahamTad/turborace/blob/14f89b940ba88f40068b6d3555ec4aa02304be29/docs/research-and-scope.md), [Issue #17](https://github.com/AbrahamTad/turborace/issues/17)
+[Betygskriterier](../README.md#betygskriterier) | [Förstudie och avgränsning](https://github.com/AbrahamTad/turborace/blob/14f89b940ba88f40068b6d3555ec4aa02304be29/docs/research-and-scope.md). Avbockade aktiviteter har dokumenterat projektbevis.
 
 ## Grundspel och webbfunktioner
 
@@ -25,7 +25,7 @@ Skolans formella G/VG-checklista finns direkt i [README](../README.md#betygskrit
 - [x] Dokumentera tre kalla Lighthouse-körningar per enhet före och efter optimering av den publika startsidan. [Lighthouse-resultat](testing-performance.md#lighthouse-optimization)
 - [ ] Mät spelprestanda på fysisk mobil och med hårdvaruacceleration. [Prestandabegränsningar](testing-performance.md#known-limitations)
 - [ ] CI och villkorad publicering på huvudgrenen. PR #42 dokumenterar sin CI-körning och ett avsiktligt fel som spärrade publicering. PR:n var öppen vid kontroll och livekontrollen återstår. [PR #42](https://github.com/AbrahamTad/turborace/pull/42), [avsiktligt fel](https://github.com/AbrahamTad/turborace/actions/runs/51980877700)
-- [x] Kort lärarpresentation och körschema för spel, profil, topplista, databas och Admin Dashboard. [Presentation och demo](exam-presentation.md)
+- [x] Presentation och körschema för spel, profil, topplista, databas och Admin Dashboard. [Presentation och demo](exam-presentation.md)
 - [ ] Tidtag hela presentationen med den som håller den och ett redan behörigt lokalt testkonto för Admin-vyn. [Förberedelser](exam-presentation.md#förbered-lokalt)
 
 ## V3 – valfria extrafunktioner

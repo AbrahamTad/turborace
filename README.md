@@ -1,6 +1,6 @@
 # TurboRace
 
-TurboRace is a single-player 2.5D arcade racer built as a Frontend Developer examensarbete. Complete one lap through three checkpoints against three computer-controlled drivers. Play as a guest or sign in to save a valid finish and compare your best time on the public leaderboard.
+TurboRace is a single-player 2.5D browser racer. Complete a lap through three checkpoints against three computer-controlled drivers. Play as a guest or sign in to save your times and compete on the leaderboard.
 
 ## Features
 
@@ -21,8 +21,6 @@ TurboRace is a single-player 2.5D arcade racer built as a Frontend Developer exa
 
 </details>
 
-Screenshots were captured from the local application in Chromium in guest mode.
-
 ## Technologies
 
 - **React:** reusable components for the menus, HUD, leaderboard and account pages, with semantic HTML for the surrounding interface.
@@ -36,7 +34,7 @@ Screenshots were captured from the local application in Chromium in guest mode.
 
 Install Git and Node.js 20.19+ on the 20.x line, or 22.12+, with npm. Docker is needed only for the local Supabase stack and database tests.
 
-Clone the repository (skip these two commands if you already have the project), then install dependencies and start the development server:
+Clone the repository and start the development server:
 
 ```sh
 git clone https://github.com/AbrahamTad/turborace.git
@@ -47,7 +45,7 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Open [the local game](http://127.0.0.1:5173/). With no Supabase environment variables, guest play works and account features are unavailable.
 
-Press **↑** to accelerate, **↓** to brake, **←** and **→** to steer, and **Esc** to pause or resume. For mouse steering, move the pointer left or right over the track and hold an on-screen pedal. For touch, hold the on-screen arrows and pedals. Finish by crossing all three checkpoints in order and crossing the checkered line going forward. A player can finish fourth. The race ends when everyone finishes, when the player stays stopped for 10 continuous seconds after all opponents finish, or at 90 seconds of unpaused game time. Unfinished drivers receive **Did Not Finish (DNF)**.
+**Controls:** ↑ accelerate, ↓ brake, ←/→ steer, Esc pause/resume. Mouse and touch controls are also available. Complete all checkpoints in order and cross the finish line. The time limit is 90 seconds; unfinished drivers receive DNF.
 
 ## Supabase setup
 
@@ -67,7 +65,7 @@ Press **↑** to accelerate, **↓** to brake, **←** and **→** to steer, and
 
    Set `VITE_SUPABASE_URL` to the local API URL (normally `http://127.0.0.1:54321`) and `VITE_SUPABASE_PUBLISHABLE_KEY` to the publishable key from the CLI output or `npx supabase@3.5.0 status`. A legacy `anon` key also works. Treat Vite variables as public and keep secret keys, `service_role` keys and database passwords out of them and Git.
 3. Restart Vite and open the local game on port 5173. Create a test account from the account menu with a password of at least eight characters. Open [local Mailpit](http://127.0.0.1:54324/) and follow the confirmation link. Choose **Log In** if the link returns you to a signed-out page.
-4. Save a display name in **My Profile** and preferences in **Settings**. Sign in before starting a race. A valid finish saves your finish-line time from any position. DNF and guest finishes appear only in the race standings. A failed save can be retried from the result screen. Pending results can survive a reload in the same tab.
+4. Set a display name in **My Profile** and preferences in **Settings**. Sign in before racing to save valid finishes. Guest and DNF results are not saved.
 
 To check pending migrations on an existing local stack, run `npx supabase@3.5.0 db push --local --dry-run`. After confirming the intended target, apply them with `npx supabase@3.5.0 db push --local`. See the [Admin Dashboard guide](docs/admin.md) for role permissions and trusted operator setup.
 
@@ -98,16 +96,15 @@ The local production build reached median Lighthouse Performance scores of 97 on
 
 ## Deployment and known limitations
 
-- **Public deployment / deployad sida:** not yet published or verified. The planned GitHub Pages address is `https://abrahamtad.github.io/turborace/`. Do not treat it as a live URL until the deployment succeeds and the game can be opened there. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16) and [PR #42](https://github.com/AbrahamTad/turborace/pull/42) track CI and release work. A static host must serve the admin entry on direct visits to `/admin/` and handle `/admin` as a redirect or an SPA fallback.
+- **Deployment** is pending. The planned URL is `https://abrahamtad.github.io/turborace/`. A static host must serve the admin entry at `/admin/` and handle `/admin` with a redirect or SPA fallback. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16), [CI and deployment](https://github.com/AbrahamTad/turborace/pull/42).
 - Supabase checks the session and result format, and accepts each race UUID once. The browser simulates the race and supplies its time, so a modified client can submit a fabricated plausible time. The rankings are for casual play.
 - The sound preference is saved and controls Phaser mute. The current game has no audio assets.
 - The [WCAG audit](docs/accessibility-audit.md) records keyboard, contrast, zoom and automated checks. Screen-reader use, physical phone checks and formal canvas flash testing remain open. The track is visual.
 - Vite still warns about the 1.10 MB Phaser chunk. The browser requests it when the first race starts. Physical phone and hardware-accelerated performance remain unmeasured.
 
-
 ## Betygskriterier
 
-Checklistan utgår från Medieinstitutets dokument *Examensarbete – Projektbeskrivning*, avsnittet Betygskriterier. Avbockade punkter har dokumenterat projektbevis; ej avbockade punkter är ofullständiga eller inte fullt verifierade. Checklistan är en självbedömning, inte ett beslut om betyg. Se även [detaljerade projektbevis](docs/requirements-checklist.md).
+Kriterier enligt Medieinstitutets *Examensarbete – Projektbeskrivning*. Avbockade punkter har dokumenterat stöd. Övriga återstår eller är inte fullt verifierade. [Projektbevis](docs/requirements-checklist.md).
 
 ### G – Godkänt
 
@@ -168,10 +165,9 @@ Alla G-krav måste också vara uppfyllda.
 
 Kraven för native-appar är inte tillämpliga eftersom TurboRace är en webbapp. Valfria extrafunktioner och ytterligare projektbevis finns i [projektets detaljerade checklista](docs/requirements-checklist.md).
 
+## Documentation
 
-## Exam materials
-
-- [Final report in Swedish with English abstract](docs/exam-report.md)
-- [Detailed project evidence](docs/requirements-checklist.md)
-- [Teacher presentation and live demo](docs/exam-presentation.md)
+- [Project report](docs/exam-report.md)
+- [Project checklist](docs/requirements-checklist.md)
+- [Presentation and live demo](docs/exam-presentation.md)
 - [Figma UI plan](docs/figma-design.md)
