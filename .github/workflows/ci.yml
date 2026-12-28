@@ -6,11 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish_pages:
-        description: Publish the checked main commit to GitHub Pages
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -90,18 +85,10 @@ jobs:
           persist-credentials: false
       - run: npm run test:db
 
-  release:
-    name: Release gate
-    needs: [build, browser, database]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - run: echo "All required checks passed."
-
   pages:
     name: Build the Pages artifact
-    needs: release
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_pages && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
+    needs: [build, browser, database]
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

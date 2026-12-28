@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import type { AccountRole } from './useAccount'
-import { supabase } from './supabase'
+import { useSupabase } from './supabase'
 import './account.css'
 
 export type AccountView = 'login' | 'register' | 'profile' | 'settings'
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function AccountMenu({ session, name, role, trigger, onOpen, onRefresh }: Props) {
+  const supabase = useSupabase()
   const container = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)

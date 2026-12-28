@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { defaultPlayerSettings, useGameStore } from '../gameStore'
-import { supabase } from './supabase'
+import { useSupabase } from './supabase'
 
 export const roleLabels = { player: 'Player', admin: 'Admin', owner: 'Owner' } as const
 export type AccountRole = keyof typeof roleLabels
 
 export function useAccount() {
+  const supabase = useSupabase()
   const session = useGameStore(state => state.session)
   const userId = session?.user.id
   const token = session?.access_token
@@ -23,13 +24,14 @@ export function useAccount() {
 
   useEffect(() => {
     const setSession = useGameStore.getState().setSession
+    if (supabase === undefined) return
     if (!supabase) {
       setSession(null)
       return
     }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => subscription.unsubscribe()
-  }, [])
+  }, [supabase])
 
   useEffect(() => {
     if (!supabase || !userId) return
@@ -53,7 +55,7 @@ export function useAccount() {
       if (!request.signal.aborted) setData(userId, 'error')
     })
     return () => request.abort()
-  }, [dataRevision, userId])
+  }, [supabase, dataRevision, userId])
 
   useEffect(() => {
     if (!supabase || !token) return
@@ -82,7 +84,7 @@ export function useAccount() {
       window.clearInterval(interval)
       window.removeEventListener('focus', checkAccess)
     }
-  }, [token, revision])
+  }, [supabase, token, revision])
 
   const currentAccess = access?.token === token && token ? access : undefined
   return {

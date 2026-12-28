@@ -42,6 +42,11 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(key ?? ''),
     },
     plugins: [react()],
+    build: {
+      rolldownOptions: {
+        input: ['index.html', 'admin/index.html'],
+      },
+    },
     resolve: {
       // The race uses its own physics and has no dependency on Phaser's Matter plugin.
       alias: [{ find: /^phaser$/, replacement: 'phaser/dist/phaser-arcade-physics.js' }],

@@ -6,7 +6,7 @@ export const IDLE_GRACE_MS = 10_000
 export const RACE_CUTOFF_MS = 90_000
 const CONTACT_MS = 650
 
-// Phaser advances the simulation only while the race is running.
+// Race rules without any drawing, so they can be unit tested.
 export class RaceSimulation {
   player = START
   opponents = createOpponents()
@@ -71,7 +71,7 @@ export class RaceSimulation {
     }
 
     this.ended ||= raceMs >= RACE_CUTOFF_MS
-    // The idle deadline can fall between frames.
+    // The time limit for standing still can pass between two frames.
     const idleOverrun = this.playerFinishMs === null ? this.clock.raceMs + elapsed - raceMs : 0
     this.clock = { raceMs, lapMs: playerClock.lapMs - idleOverrun }
     return hit
