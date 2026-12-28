@@ -10,6 +10,12 @@
   border-bottom: 1px solid #394a68;
 }
 
+.site-header--initial::after {
+  /* Reserve the account button's height while the React entry loads. */
+  min-height: 2.75rem;
+  content: "";
+}
+
 .site-header .game-brand {
   flex: none;
   margin: 0;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../auth/supabase'
+import { useSupabase } from '../auth/supabase'
 import { useGameStore } from '../gameStore'
 import { formatTime } from './RaceHud'
 
@@ -17,6 +17,7 @@ interface PersonalTimes {
 const raceDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function Leaderboard({ revision, playerName }: { revision: number; playerName?: string | null }) {
+  const supabase = useSupabase()
   const userId = useGameStore(state => state.session?.user.is_anonymous ? undefined : state.session?.user.id)
   const [ranked, setRanked] = useState<RankedTime[] | 'error'>()
   const [personal, setPersonal] = useState<{ userId: string; times: PersonalTimes | 'error' }>()
@@ -49,7 +50,7 @@ export function Leaderboard({ revision, playerName }: { revision: number; player
     void loadRanked()
     if (userId) void loadPersonal(userId)
     return () => request.abort()
-  }, [revision, userId, playerName])
+  }, [supabase, revision, userId, playerName])
 
   return (
     <section className="leaderboard" aria-labelledby="leaderboard-title">
@@ -59,7 +60,7 @@ export function Leaderboard({ revision, playerName }: { revision: number; player
       </header>
       <div className="leaderboard__grid">
         <div className="leaderboard__panel">
-          {!supabase ? <p>Leaderboard unavailable.</p> : ranked === 'error'
+          {supabase === null ? <p>Leaderboard unavailable.</p> : ranked === 'error'
             ? <p role="status">Could not load the leaderboard.</p> : !ranked
               ? <p role="status">Loading leaderboard…</p> : ranked.length === 0
                 ? <p>No race times have been saved yet.</p> : (

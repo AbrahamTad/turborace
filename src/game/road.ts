@@ -24,7 +24,7 @@ export interface RoadEdge {
   scale: number
 }
 
-// Draw a fallback sky in case a scenery image fails to load.
+// Fallback sky if a scenery image fails to load.
 export function drawBackdrop(graphics: Phaser.GameObjects.Graphics) {
   graphics.fillStyle(0x1d254a).fillRect(0, 0, VIEW_WIDTH, HORIZON)
   graphics.fillStyle(0x362e59).fillRect(0, 105, VIEW_WIDTH, HORIZON - 105)
@@ -85,7 +85,7 @@ export function projectRoad(state: RaceState) {
   let heading = 0
   let center = 0
 
-  // Follow the bends ahead of the car and draw faraway road strips smaller.
+  // Build the road ahead as strips that get smaller with distance.
   for (let index = 0; index <= DRAW_SEGMENTS; index++) {
     const distance = first + index * SEGMENT_LENGTH
     const step = distance - lastDistance
@@ -105,7 +105,7 @@ export function projectRoad(state: RaceState) {
   return edges
 }
 
-// Use the projected road at wheel height to place the car and its shadow.
+// Find the car's screen position on the road.
 export function playerRoadX(edges: RoadEdge[], lateral: number) {
   const index = edges.findIndex(edge => edge.y <= CAR_Y)
   const near = edges[index - 1]
@@ -115,7 +115,7 @@ export function playerRoadX(edges: RoadEdge[], lateral: number) {
 }
 
 export function projectOpponent(edges: RoadEdge[], distance: number, lateral: number) {
-  // Find this car on the visible stretch, including across the lap line.
+  // Also find cars on the other side of the lap line.
   const first = edges[0].distance
   const visibleDistance = first + trackOffset(distance - first)
   const index = edges.findIndex(edge => edge.distance >= visibleDistance)
@@ -124,7 +124,7 @@ export function projectOpponent(edges: RoadEdge[], distance: number, lateral: nu
   const far = edges[index]
   const near = edges[Math.max(0, index - 1)]
   const scale = FOCAL_LENGTH / (visibleDistance - far.distance + FOCAL_LENGTH / far.scale)
-  // Interpolate at the wheel height so the tires stay on the road strip.
+  // Place the car between two road strips so its tires touch the road.
   const fraction = near === far ? 0 : (near.scale - scale) / (near.scale - far.scale)
   const contact = betweenEdges(near, far, fraction)
   return {
@@ -135,7 +135,7 @@ export function projectOpponent(edges: RoadEdge[], distance: number, lateral: nu
   }
 }
 
-// Distant markings and rails fade into the landscape near the horizon.
+// Fade road markings and rails near the horizon.
 export function roadVisibility(edge: RoadEdge) {
   const fade = Math.max(0, Math.min(1, (edge.scale - 2.15) / 1.6))
   return fade * fade * (3 - 2 * fade)
@@ -149,7 +149,7 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     const far = edges[index + 1]
     const offset = trackOffset(near.distance)
     const alpha = roadVisibility(near)
-    // Let the distant asphalt pick up a little light from the sky.
+    // Make distant asphalt a little lighter.
     const grain = Math.sin(offset * 0.37) * 1.3
     const shade = Math.round(53 + grain + 10 * Math.max(0, 1 - (near.y - HORIZON) / 150))
     const asphalt = ((shade - 2) << 16) | (shade << 8) | (shade + 5)
@@ -158,7 +158,7 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     strip(graphics, near, far, -ROAD_SHOULDER, -1, 0x777269, alpha * 0.7)
     strip(graphics, near, far, 1, ROAD_SHOULDER, 0x777269, alpha * 0.7)
     strip(graphics, near, far, -1, 1, asphalt, alpha)
-    // Soft wheel wear breaks up the asphalt without bending the lane lines.
+    // Draw light tire wear in each lane.
     for (const lane of LANE_CENTRES) {
       const centre = lane / ROAD_HALF_WIDTH
       strip(graphics, near, far, centre - 0.16, centre + 0.16, 0x22242a, alpha * 0.13)
@@ -166,7 +166,6 @@ export function drawRoad(graphics: Phaser.GameObjects.Graphics, edges: RoadEdge[
     strip(graphics, near, far, -1, -0.98, 0xc9c9c2, alpha)
     strip(graphics, near, far, 0.98, 1, 0xc9c9c2, alpha)
 
-    // Use the same checkpoint and finish positions as the lap rules.
     if (offset === 0) {
       drawFinish(graphics, near, far, alpha)
     } else {

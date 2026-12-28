@@ -53,39 +53,37 @@ const startProgress = { laps: START.laps, checkpoints: START.checkpoints }
 const startStandings = rankRacers([START, ...createOpponents()], [])
 const startTelemetry = { ...START_CLOCK, speedKph: 0, offRoad: false }
 
-// React uses selectors. Phaser reads the same store with getState().
+// Values that go back to the start for every new race.
+const freshRace = {
+  progress: startProgress,
+  standings: startStandings,
+  telemetry: startTelemetry,
+  raceEntry: null,
+  completedRace: null,
+  finishTimeMs: null,
+  phase: 'menu' as RacePhase,
+  collision: false,
+}
+
+// React and Phaser share this store. Phaser reads it with getState().
 export const useGameStore = create<GameStore>((set) => ({
   session: undefined,
   profileName: null,
   playerSettings: null,
   accountDataStatus: 'loading',
-  progress: startProgress,
-  standings: startStandings,
-  telemetry: startTelemetry,
+  ...freshRace,
   raceVersion: 0,
-  raceEntry: null,
-  completedRace: null,
-  finishTimeMs: null,
-  phase: 'menu',
-  collision: false,
   setSession: (session) => set((state) => {
     const previousUser = state.session?.user.id
     const nextUser = session?.user.id
     if (previousUser && previousUser !== nextUser) {
       // Clear the previous player's settings and tell Phaser to reset the car.
       return {
+        ...freshRace,
         session,
         profileName: null,
         playerSettings: null,
         accountDataStatus: 'loading',
-        raceEntry: null,
-        completedRace: null,
-        finishTimeMs: null,
-        progress: startProgress,
-        standings: startStandings,
-        telemetry: startTelemetry,
-        phase: 'menu',
-        collision: false,
         raceVersion: state.raceVersion + 1,
       }
     }
@@ -103,7 +101,7 @@ export const useGameStore = create<GameStore>((set) => ({
   ),
   setProgress: ({ laps, checkpoints }) => set({ progress: { laps, checkpoints } }),
   setStandings: (standings) => set((state) => {
-    // Let React skip frames where the order and finish status stay the same.
+    // Avoid re-rendering React when nothing changed.
     const unchanged = state.standings.every((entry, index) =>
       entry.racer === standings[index].racer && entry.finished === standings[index].finished
     )
@@ -134,16 +132,11 @@ export const useGameStore = create<GameStore>((set) => ({
     return { phase: 'finished' }
   }),
   restartRace: (phase = 'menu') => set((state) => ({
-    progress: startProgress,
-    standings: startStandings,
-    telemetry: startTelemetry,
+    ...freshRace,
     phase,
     raceEntry: phase === 'running' && state.session && !state.session.user.is_anonymous
       ? { id: crypto.randomUUID(), userId: state.session.user.id }
       : null,
-    completedRace: null,
-    finishTimeMs: null,
-    collision: false,
     raceVersion: state.raceVersion + 1,
   })),
 }))

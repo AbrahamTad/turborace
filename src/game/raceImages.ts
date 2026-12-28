@@ -2,19 +2,18 @@ import type Phaser from 'phaser'
 import { curvatureAt, OPPONENTS, PLAYER_CAR_FILE, type RaceState } from './race'
 import { HORIZON, projectOpponent, VIEW_WIDTH, type RoadEdge } from './road'
 import type { CarPose } from './crashEffects'
+import { assets, sceneryKeys } from './raceAssets'
 
 export const PLAYER_CAR = 'player-car'
-const STRAIGHT = 'road-straight'
-const LEFT = 'road-left'
-const RIGHT = 'road-right'
+const { straight: STRAIGHT, left: LEFT, right: RIGHT } = sceneryKeys
 const OPPONENT_IMAGES = OPPONENTS.map(({ name, image }) => ({ key: `opponent-${name.toLowerCase()}`, file: image }))
 const IMAGES: { key: string; file: string; horizon?: number }[] = [
   { key: PLAYER_CAR, file: PLAYER_CAR_FILE },
   ...OPPONENT_IMAGES,
-  // Each scenery crop ends above the road in the original photo.
-  { key: STRAIGHT, file: 'road-straight.webp', horizon: 372 },
-  { key: LEFT, file: 'road-left.webp', horizon: 370 },
-  { key: RIGHT, file: 'road-right.webp', horizon: 344 },
+  // horizon is the row in the image where the sky meets the ground.
+  { key: STRAIGHT, file: `${STRAIGHT}.webp`, horizon: 309 },
+  { key: LEFT, file: `${LEFT}.webp`, horizon: 309 },
+  { key: RIGHT, file: `${RIGHT}.webp`, horizon: 309 },
 ]
 const STRAIGHT_CURVE = 0.00015
 const FULL_TURN_CURVE = 0.001
@@ -24,10 +23,9 @@ const CAR_TEXTURE_WIDTH = 288
 const CAR_SHADOW = 'car-shadow'
 
 export function preloadRaceImages(scene: Phaser.Scene) {
-  // Load each supplied image once before drawing the race.
   for (const { key, file } of IMAGES) {
     if (!scene.textures.exists(key)) {
-      scene.load.image(`source-${key}`, `${import.meta.env.BASE_URL}assets/${file}`)
+      scene.load.image(`source-${key}`, assets + file)
     }
   }
 }
@@ -48,7 +46,7 @@ export function prepareRaceImages(scene: Phaser.Scene) {
     if (!horizon) {
       context.drawImage(source, 0, 0, width, height)
     } else {
-      // Crop the horizon at the photo's original proportions and blend into the ground.
+      // Crop at the horizon and fade into the ground.
       const cropHeight = height * source.naturalWidth / width
       context.drawImage(source, 0, horizon - cropHeight, source.naturalWidth, cropHeight, 0, 0, width, height)
       const fade = context.createLinearGradient(0, height - HORIZON_FADE, 0, height)
@@ -61,7 +59,7 @@ export function prepareRaceImages(scene: Phaser.Scene) {
     }
 
     texture.refresh()
-    // Keep the smaller drawing texture and release the full-size image.
+    // Free the full-size image and keep the smaller one.
     scene.textures.remove(sourceKey)
   }
 }
@@ -90,7 +88,7 @@ export function placeCar(
   steeringAngle: number,
   pose: CarPose,
 ) {
-  // Both objects follow the same wheel anchor through a jolt.
+  // Move the car and its shadow together in a crash.
   const wheelX = x + pose.x * size
   const wheelY = y + pose.y * size
   const rotation = steeringAngle + pose.angle
@@ -120,7 +118,7 @@ export function createOpponentView(scene: Phaser.Scene) {
       if (!contact || !visible || !car) return
 
       const { x, y, size, alpha } = contact
-      // Draw nearer cars over distant ones and keep each shadow at wheel height.
+      // Draw nearer cars on top of distant ones.
       placeCar(car, shadow, x, y, size, lateralSpeed * 0.008, pose(index + 1))
       car.setScale(124 * size / car.width).setAlpha(alpha).setDepth(y)
       shadow.setDisplaySize(132 * size, 28 * size)
@@ -149,16 +147,15 @@ export function createScenery(scene: Phaser.Scene) {
     if (distance === lastDistance && lateral === lastLateral) return
     lastDistance = distance
     lastLateral = lateral
-    // The same curve that shapes the road picks left or right scenery.
     const curve = curvatureAt(distance)
     const turnKey = curve < 0 ? LEFT : RIGHT
-    // Near zero the scenery is straight. Stronger bends fade in the turn image.
+    // Fade from the straight image to the turn image in stronger bends.
     const progress = Math.max(0, Math.min(1,
       (Math.abs(curve) - STRAIGHT_CURVE) / (FULL_TURN_CURVE - STRAIGHT_CURVE),
     ))
     const blend = scene.textures.exists(turnKey) ? progress ** 2 * (3 - 2 * progress) : 0
 
-    // Shift the distant scenery just a little when the car steers.
+    // Move the background slightly when the car steers.
     const x = VIEW_WIDTH / 2 - lateral * 1.25
     showScenery(straight, STRAIGHT, blend < 1 ? 1 : 0, x)
     showScenery(turn, turnKey, blend, x)

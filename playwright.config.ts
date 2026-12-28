@@ -12,7 +12,7 @@ export default defineConfig({
     launchOptions: { args: ['--disable-webgl'] },
   },
   webServer: {
-    command: 'npm run build:pages -- node_modules/.cache/turborace-browser && npm run preview -- --base /turborace/ --outDir node_modules/.cache/turborace-browser --host 127.0.0.1 --port 4217 --strictPort --bypass-lock',
+    command: 'npm run build:pages -- --outDir node_modules/.cache/turborace-browser && npm run preview -- --base /turborace/ --outDir node_modules/.cache/turborace-browser --host 127.0.0.1 --port 4217 --strictPort --bypass-lock',
     env: {
       VITE_SUPABASE_URL: 'https://turborace-fixture.invalid',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_fixture',

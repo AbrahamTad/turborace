@@ -4,16 +4,19 @@ import { useGameStore } from '../gameStore'
 import { DrivingControls } from './DrivingControls'
 import { Leaderboard } from './Leaderboard'
 import type { DrivingAction } from './race'
+import { preloadTrack } from './raceAssets'
 import { RaceHud } from './RaceHud'
 import { RaceScreen } from './RaceScreen'
 import { useRaceResultSaving } from './useRaceResultSaving'
 
-// React shows the loading message and gives Phaser a place to put its canvas.
-export function GameCanvas({ playerName }: { playerName?: string | null }) {
+export function GameCanvas({ playerName, accountOpen }: { playerName?: string | null; accountOpen: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const resultRef = useRef<HTMLHeadingElement>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [startPending, setStartPending] = useState(false)
+  const shouldMountGame = status === 'loading' || status === 'ready'
+  const sessionKnown = useGameStore(state => state.session !== undefined)
   const [heldControls] = useState(() => new Set<DrivingAction>())
   const { status: saveStatus, revision, retry } = useRaceResultSaving()
   const phase = useGameStore((state) => state.phase)
@@ -28,11 +31,14 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
   const setPhase = useGameStore((state) => state.setPhase)
 
   useEffect(() => {
-    const host = hostRef.current!
-    // Each run gets its own mount so a new canvas can start cleanly.
+    const host = hostRef.current
+    if (!shouldMountGame || !host) return
+    // Use a new element each time so an old canvas is never reused.
     const mount = document.createElement('div')
     mount.className = 'game__mount'
     host.append(mount)
+    // Load the track images while Phaser downloads.
+    const preloads = preloadTrack()
 
     let active = true
     let game: Phaser.Game | undefined
@@ -46,7 +52,8 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
       active = false
       window.clearTimeout(bootTimeout)
       resize.disconnect()
-      // Remove the old mount now because Phaser finishes cleanup on a later frame.
+      preloads.forEach(link => link.remove())
+      // Phaser cleans up on a later frame, so remove its element now.
       mount.remove()
       game?.destroy(true)
       game = undefined
@@ -55,25 +62,24 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
     function fail() {
       if (active) {
         stop()
+        setStartPending(false)
         setStatus('error')
       }
     }
 
     async function start() {
       try {
-        // Load Phaser after the component mounts, so the page can appear first.
+        bootTimeout = window.setTimeout(fail, 20_000)
         const { createGame } = await import('./createGame')
-        // React may have removed the component while Phaser was loading.
+        // The component may have been removed while Phaser was loading.
         if (!active) return
 
-        // Show an error if the scene never reports that it is ready.
-        bootTimeout = window.setTimeout(fail, 10_000)
-        // The scene calls this function to tell React to hide the loading message.
         game = createGame(mount, heldControls, () => {
           if (!active) return
 
           window.clearTimeout(bootTimeout)
           resize.observe(mount)
+          preloads.forEach(link => link.remove())
           setStatus('ready')
         })
       } catch {
@@ -82,15 +88,29 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
     }
 
     void start()
-    // React runs this cleanup when GameCanvas is removed.
     return stop
-  }, [heldControls])
+  }, [heldControls, shouldMountGame])
+
+  useEffect(() => {
+    if (!startPending || status !== 'ready' || !sessionKnown || accountOpen) return
+    useGameStore.getState().restartRace('running')
+    setStartPending(false)
+  }, [accountOpen, sessionKnown, startPending, status])
+
+  function startRace() {
+    if (status === 'error') {
+      window.location.reload()
+      return
+    }
+    setStartPending(true)
+    if (status !== 'ready') setStatus('loading')
+  }
 
   useEffect(() => {
     const changed = previousPhase.current !== phase
     previousPhase.current = phase
     if (status !== 'ready' || !changed || document.activeElement?.closest('.account')) return
-    // Let players read the outcome before moving on to the replay button.
+    // After a race, focus the result heading before the buttons.
     const target = phase === 'finished' ? resultRef.current : actionRef.current
     target?.focus()
   }, [status, phase])
@@ -110,11 +130,9 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
     return () => window.removeEventListener('keydown', handleEscape)
   }, [])
 
-  const message = {
-    loading: 'Loading game…',
-    ready: 'Racing track ready.',
-    error: 'Could not start the game. Reload the page to try again.',
-  }[status]
+  const message = startPending
+    ? status === 'ready' && !sessionKnown ? 'Checking login…' : 'Loading game…'
+    : status === 'error' ? 'Could not load the track. Reload the page to try again.' : ''
   const racing = status === 'ready' && phase === 'running'
 
   return (
@@ -129,12 +147,11 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
       )}
       {racing && <p className={raceNotice ? 'driving-controls' : 'sr-only'} role="status">{raceNotice}</p>}
       <div className={racing ? 'race-playfield race-playfield--running' : 'race-playfield'}>
-        <div className={status === 'ready' && !racing ? 'game game--hidden' : 'game'}>
-          <div className="game__host" ref={hostRef} aria-hidden="true" />
-          <p className={status === 'ready' ? 'sr-only' : 'game__status'} role="status">
-            {message}
-          </p>
-        </div>
+        {shouldMountGame && (
+          <div className={racing ? 'game' : 'game game--hidden'} aria-hidden="true">
+            <div className="game__host" ref={hostRef} />
+          </div>
+        )}
         {racing && <DrivingControls held={heldControls} />}
       </div>
       {racing && (
@@ -148,9 +165,11 @@ export function GameCanvas({ playerName }: { playerName?: string | null }) {
           <span><kbd>Esc</kbd> Pause</span>
         </p>
       )}
-      {status === 'ready' && phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef}
-        resultRef={resultRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry} />}
-      {status === 'ready' && (phase === 'menu' || phase === 'finished') && (
+      {phase !== 'running' && <RaceScreen phase={phase} actionRef={actionRef}
+        resultRef={resultRef} playerName={playerName} saveStatus={saveStatus} onRetry={retry}
+        onStart={startRace} starting={startPending} bootFailed={status === 'error'} />}
+      <p className={status === 'error' ? 'driving-controls' : 'sr-only'} role="status">{message}</p>
+      {(phase === 'menu' || phase === 'finished') && (
         <Leaderboard revision={revision} playerName={playerName} />
       )}
     </section>
