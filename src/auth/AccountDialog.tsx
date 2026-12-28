@@ -38,7 +38,7 @@ function AuthForm({ view, onView, onClose, client, busy, setBusy }: Pick<Props, 
     try {
       if (view === 'register') {
         const { data, error } = await client.auth.signUp({
-          email, password, options: { emailRedirectTo: new URL('/', window.location.origin).href },
+          email, password, options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
         })
         if (error) setError('Could not create your account. Check your email and try another password.')
         else if (data.session) onClose()

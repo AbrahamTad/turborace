@@ -11,7 +11,9 @@ export function App() {
   const [view, setView] = useState<AccountView | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const accountOpener = useRef<HTMLButtonElement | null>(null)
-  const admin = ['/admin', '/admin/'].includes(window.location.pathname)
+  const homePath = import.meta.env.BASE_URL
+  const adminPath = `${homePath}admin`
+  const admin = [adminPath, `${adminPath}/`, `${adminPath}/index.html`].includes(window.location.pathname)
 
   useEffect(() => {
     document.title = admin ? 'Admin Dashboard | TurboRace' : 'TurboRace'
@@ -36,7 +38,7 @@ export function App() {
     <div className="page">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="site-header">
-        {admin ? <a className="game-brand" href="/">TurboRace</a> : <h1 className="game-brand">TurboRace</h1>}
+        {admin ? <a className="game-brand" href={homePath}>TurboRace</a> : <h1 className="game-brand">TurboRace</h1>}
         <AccountMenu session={account.session} name={account.name} role={account.role} trigger={trigger}
           onOpen={openAccount} onRefresh={account.refreshAccess} />
       </header>

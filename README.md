@@ -91,12 +91,13 @@ Enable email signup and confirmation. Set the Auth Site URL to the intended app 
 | `npx playwright install chromium` then `npm run test:browser` | Chromium runs a production build with fictional Supabase responses |
 | `npm run test:db` | Real migrations, RLS and database functions in disposable Docker containers |
 | `npm run build` then `npm run preview` | Build and preview `dist/` locally |
+| `npm run build:pages` then `npm run preview -- --base /turborace/` | Preview the GitHub Pages build and direct admin route locally |
 
-See [testing and performance](docs/testing-performance.md) for the automated coverage, measured startup results and benchmark conditions.
+See [testing and performance](docs/testing-performance.md) for coverage and benchmark conditions. GitHub Actions runs checks for pull requests and pushes to `main`. The [CI and deployment guide](docs/ci-deployment.md) explains the manual release gate.
 
 ## Deployment and known limitations
 
-- **Deployment:** pending. Planned URL: `https://abrahamtad.github.io/turborace/`. [CI and deployment](https://github.com/AbrahamTad/turborace/pull/42).
+- **Deployment** is pending. The planned URL is `https://abrahamtad.github.io/turborace/`. See the [CI and deployment guide](docs/ci-deployment.md#first-public-release-after-approval).
 - Supabase checks the session and result format, and accepts each race UUID once. The browser simulates the race and supplies its time, so a modified client can submit a fabricated plausible time. The rankings are for casual play.
 - The sound preference is saved and controls Phaser mute. The current game has no audio assets.
 - The [WCAG audit](docs/accessibility-audit.md) records keyboard, contrast, zoom and automated checks. Screen-reader use, physical phone checks and formal canvas flash testing remain open. The track is visual.
@@ -171,3 +172,4 @@ Kraven för native-appar är inte tillämpliga eftersom TurboRace är en webbapp
 - [Project checklist](docs/requirements-checklist.md)
 - [Presentation and live demo](docs/exam-presentation.md)
 - [Figma UI plan](docs/figma-design.md)
+- [CI and deployment](docs/ci-deployment.md)
