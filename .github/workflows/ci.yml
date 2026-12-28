@@ -1,0 +1,130 @@
+name: TurboRace CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: turborace-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: TypeScript, unit tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build without embedding extra environment variables
+        env:
+          VITE_SUPABASE_SECRET_KEY: turborace-unused-ci-marker
+        run: |
+          npm run build
+          node --input-type=module <<'JS'
+          import { resolveConfig } from 'vite'
+          const { env } = await resolveConfig({}, 'build', 'production', 'production')
+          if (Object.hasOwn(env, 'VITE_SUPABASE_SECRET_KEY')) {
+            throw new Error('Vite exposed an extra Supabase environment variable.')
+          }
+          JS
+          if grep -rqF "$VITE_SUPABASE_SECRET_KEY" dist; then
+            echo "::error::An extra Supabase environment variable reached the build."
+            exit 1
+          fi
+      - name: Reject a private key in frontend configuration
+        env:
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_secret_ci_fixture
+        run: |
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if npm run build >"$log" 2>&1 ||
+             ! grep -qF 'Use a Supabase publishable or legacy anon key' "$log" ||
+             grep -qF "$VITE_SUPABASE_PUBLISHABLE_KEY" "$log"; then
+            echo "::error::Expected the build to reject the fixture key without printing it."
+            exit 1
+          fi
+
+  browser:
+    name: Chromium browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
+  database:
+    name: Supabase permission tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm run test:db
+
+  pages:
+    name: Build the Pages artifact
+    needs: [build, browser, database]
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build the Pages site with public Supabase configuration
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ "$VITE_SUPABASE_URL" != https://* || ! "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Set the HTTPS Supabase project URL and publishable key before deploying."
+            exit 1
+          fi
+          npm run build:pages
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

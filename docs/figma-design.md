@@ -36,4 +36,4 @@ Choose the Desktop race, Mobile race or Landscape gameplay flow in Figma. Use **
 - [ ] Try Start race → Pause → Resume → Finish → Results → Race again.
 - [ ] Open the leaderboard, sign in, view the profile and return to the menu.
 - [ ] Open Settings and check desktop, mobile portrait and landscape controls.
-- [ ] Review contrast, focus order and touch spacing. Record feedback before coding.
+- [ ] Review contrast, focus order and touch spacing.

@@ -26,7 +26,7 @@ export function pendingRaceResults(userId: string) {
       if (race?.userId === userId && storageKey === key + race.id) pending.set(race.id, race)
     }
   } catch {
-    // The in-memory queue is still available.
+    // Use the results kept in memory.
   }
   return [...pending.values()].filter(race => race.userId === userId)
 }
@@ -36,6 +36,6 @@ export function clearPendingRaceResult(id: string) {
   try {
     sessionStorage.removeItem(key + id)
   } catch {
-    // The database also deduplicates retries.
+    // The database ignores results that are already saved.
   }
 }

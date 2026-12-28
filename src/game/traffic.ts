@@ -6,7 +6,7 @@ import {
 const EPSILON = 0.000001
 const LANE_CHANGE_SECONDS = 1.6
 
-// Use the nearest copy of each car on the loop.
+// Shortest distance between two cars on the loop. Negative means behind.
 function gapTo(from: number, to: number) {
   return trackOffset(to - from + TRACK_LENGTH / 2) - TRACK_LENGTH / 2
 }
@@ -34,7 +34,7 @@ export function planOpponents(opponents: OpponentState[], player: RaceState | nu
 
   return opponents.map((car, index) => {
     if (car.laps) return car
-    // Earlier decisions reserve their destination for the rest of this frame.
+    // Cars planned earlier in this frame have already picked their lane.
     const traffic = planned.filter((other, otherIndex) => otherIndex !== index && !other.laps)
     const nearby: RaceState[] = player ? [...traffic, player] : traffic
     const curve = Math.abs(curvatureAt(car.distance))
@@ -124,7 +124,7 @@ export function resolveTraffic<T extends RaceState>(before: RaceState[], propose
   const stopped = cars.map(() => false)
   let elapsed = 0
 
-  // Sweep the full frame. Stop the cars at first contact, then move the others.
+  // Find the first contact in this frame, stop those cars, then check the rest.
   while (true) {
     let time = Infinity
     let first = 0
@@ -156,7 +156,7 @@ export function resolveTraffic<T extends RaceState>(before: RaceState[], propose
     const b = cars[second]
     const gap = gapTo(a.distance, b.distance)
     const direction = (sideways ? b.lateral - a.lateral : gap) < 0 ? -1 : 1
-    // Measure the speed closing along the side or bumper that was hit.
+    // A faster hit gives a stronger impact.
     const closingSpeed = sideways ? Math.abs(a.lateralSpeed - b.lateralSpeed) : Math.abs(a.speed - b.speed)
     const strength = clamp(0.12 + closingSpeed / (sideways ? 10 : 42), 0.12, 1)
     impacts.push({
