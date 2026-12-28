@@ -38,11 +38,10 @@ export class RacingScene extends Phaser.Scene {
     preloadRoadside(this)
   }
 
-  // Phaser calls create when the scene starts, before the first update.
   create() {
     this.resetGrid()
     const store = useGameStore.getState()
-    this.raceVersion = useGameStore.getState().raceVersion
+    this.raceVersion = store.raceVersion
     this.sound.mute = store.playerSettings?.sound_enabled === false
     const unsubscribe = useGameStore.subscribe((current, previous) => {
       if (current.playerSettings !== previous.playerSettings) {
@@ -59,7 +58,7 @@ export class RacingScene extends Phaser.Scene {
     })
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.cursors = this.input.keyboard?.createCursorKeys()
-    // Keep Space available for the browser to activate buttons.
+    // Let Space still activate buttons on the page.
     this.input.keyboard?.removeCapture('SPACE,SHIFT')
     this.input.keyboard?.disableGlobalCapture()
     prepareRaceImages(this)
@@ -85,7 +84,7 @@ export class RacingScene extends Phaser.Scene {
 
   private createCar() {
     if (this.textures.exists(PLAYER_CAR)) {
-      // Anchor the wheels to the road, above the image's transparent padding.
+      // The image has empty space below the wheels, so anchor above it.
       const car = this.add.image(0, 0, PLAYER_CAR).setOrigin(0.5, 0.875)
       return car.setScale(148 / car.width)
     }
@@ -101,7 +100,6 @@ export class RacingScene extends Phaser.Scene {
     return car
   }
 
-  // Read the held controls every frame and pass the elapsed time in seconds.
   update(_time: number, delta: number) {
     const store = useGameStore.getState()
     if (this.raceVersion !== store.raceVersion) {
@@ -124,7 +122,7 @@ export class RacingScene extends Phaser.Scene {
     if (store.collision !== race.collision) store.setCollision(race.collision)
     if (player.laps !== previous.laps || player.checkpoints !== previous.checkpoints) store.setProgress(player)
 
-    // Publish the HUD ten times a second and immediately at a finish or impact.
+    // Update the HUD ten times a second, and at once on a finish or crash.
     this.hudRefreshMs += delta
     if (this.hudRefreshMs >= 100 || player.laps !== previous.laps || race.ended || hit) {
       this.hudRefreshMs %= 100

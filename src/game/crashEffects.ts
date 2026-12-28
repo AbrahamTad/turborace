@@ -43,7 +43,7 @@ export class CrashEffects {
   }
 
   record(impacts: Impact[], cars: RaceState[]) {
-    // A scrape stays one contact until there is room between the cars.
+    // Count a long scrape as one contact until the cars separate.
     for (const [key, { first, second }] of this.contacts) {
       if (!carsAreClose(cars[first], cars[second])) this.contacts.delete(key)
     }
@@ -71,7 +71,7 @@ export class CrashEffects {
     const push = reaction.sideways ? reaction.direction * force * 5 : 0
     const steerStep = (proposed.lateral - before.lateral) * steering
     const recovering = reaction.sideways && reaction.age < 110 && steerStep * reaction.direction < 0
-    // The rebound is a normal movement proposal, so the sweep can block it.
+    // Collision checks run after this, so the push cannot move a car into another.
     return {
       ...proposed,
       lateral: clamp(before.lateral + (recovering ? 0 : steerStep)

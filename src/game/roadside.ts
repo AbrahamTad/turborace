@@ -25,7 +25,7 @@ const PROP_SPACING = 15
 const POST_SPACING = 15
 const SIDES = [-1, 1]
 
-// Set the roadside by distance so the same scenery returns on each lap.
+// Each part of the track has its own ground and scenery.
 const SECTIONS = [
   { start: 230, ground: GRAVEL, left: [PINES, BRUSH, PINES], right: [ROCK_BANK, ROCK_BANK, BRUSH] },
   { start: 455, ground: MEADOW_FLOOR, left: [BRUSH, BRUSH, PINES, BRUSH], right: [BRUSH, null, BRUSH] },
@@ -67,7 +67,7 @@ export function createGround(scene: Phaser.Scene) {
   scene.add.image(0, GROUND_TOP, texture.key).setOrigin(0).setDisplaySize(VIEW_WIDTH, GROUND_HEIGHT)
   scene.events.once('shutdown', () => scene.textures.remove(texture.key))
 
-  // Sample the ground with the same camera height and depth as the road.
+  // Use the same perspective for the ground as for the road.
   const rows = Array.from({ length: height }, (_, row) => {
     const heightBelowHorizon = GROUND_TOP + row / GROUND_SCALE - HORIZON
     const scale = heightBelowHorizon / CAMERA_HEIGHT
@@ -103,7 +103,7 @@ export function createGround(scene: Phaser.Scene) {
       const tileY = worldDistance / TILE_METRES
       const center = width / 2 - lateral * CAMERA_LATERAL / TILE_METRES * tileWidth
       const firstX = center - Math.ceil(center / tileWidth) * tileWidth
-      // Blend the materials where one roadside section meets the next.
+      // Blend the ground between two sections.
       const transition = trackOffset(offset - section.start) / TRANSITION_METRES
       const previous = surfaces.get(SECTIONS[(index + SECTIONS.length - 1) % SECTIONS.length].ground)
       if (transition < 1 && previous && previous !== surface) {
@@ -120,7 +120,7 @@ export function createGround(scene: Phaser.Scene) {
   }
 }
 
-// Give each rail the same curve and scale as the edge of the road beside it.
+// Draw one rail along the edge of the road.
 function beam(
   graphics: Phaser.GameObjects.Graphics, near: RoadEdge, far: RoadEdge,
   nearX: number, farX: number, top: number, bottom: number, color: number, alpha: number,
@@ -144,7 +144,7 @@ function prepareProp(scene: Phaser.Scene, key: string, softenOuterEdge: boolean)
   const texture = scene.textures.createCanvas(blendedKey, width, height)!
   const context = texture.context
   context.drawImage(source, 0, 0)
-  // Soften the foot of the cutout so it meets the gravel naturally.
+  // Fade the bottom of the image into the ground.
   context.globalCompositeOperation = 'destination-in'
   const base = context.createLinearGradient(0, height * 0.9, 0, height)
   base.addColorStop(0, 'black')
@@ -170,7 +170,6 @@ export function createRoadsideProps(scene: Phaser.Scene) {
 
   return (edges: RoadEdge[]) => {
     let used = 0
-    // Place whole cutouts behind the rail and scale both axes together.
     for (let index = edges.length - 1; index >= 0; index--) {
       const edge = edges[index]
       const offset = trackOffset(edge.distance)

@@ -7,7 +7,7 @@ export const CAR_WIDTH = 2.55
 export const CAR_LENGTH = 4.6
 export const CAR_ROAD_LIMIT = ROAD_HALF_WIDTH - CAR_WIDTH / 2
 export const CHECKPOINTS = [200, 440, 680]
-export const GATES = [0, ...CHECKPOINTS]
+const GATES = [0, ...CHECKPOINTS]
 
 const MAX_SPEED = 62
 const OFF_ROAD_SPEED = 17
@@ -85,7 +85,7 @@ export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
 
-// Find the position on the loop even when the total distance keeps growing.
+// Distance keeps growing, so convert it to a position on the track.
 export function trackOffset(distance: number) {
   return ((distance % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH
 }
@@ -118,7 +118,7 @@ export function advanceLap(progress: LapProgress, from: Position, to: Position):
       const distance = loop * TRACK_LENGTH + gate
       if (distance <= from.distance || distance > to.distance) continue
 
-      // Check where the car was at the gate between these two positions.
+      // Work out where the car was when it passed the gate.
       const fraction = (distance - from.distance) / (to.distance - from.distance)
       const onRoad = !isOffRoad(from.lateral + (to.lateral - from.lateral) * fraction)
       if (index === 0) {
@@ -140,14 +140,13 @@ export function movePlayer(state: RaceState, controls: Controls, seconds: number
   const acceleration = controls.brake ? -40 : controls.accelerate ? 24 : -9
   let speed = clamp(state.speed + acceleration * elapsed, 0, MAX_SPEED)
   if (isOffRoad(state.lateral)) {
-    // Slow down gradually to the off-road speed.
     speed = Math.min(speed, Math.max(OFF_ROAD_SPEED, state.speed - 38 * elapsed))
   }
 
   const steering = controls.steer * 8
   const drift = curvatureAt(state.distance) * speed * 14
   const targetLateralSpeed = (steering - drift) * speed / MAX_SPEED
-  // Ease toward the new steering speed for smoother turns.
+  // Change sideways speed gradually for smoother steering.
   const lateralSpeed = state.lateralSpeed
     + (targetLateralSpeed - state.lateralSpeed) * (1 - Math.exp(-9 * elapsed))
   const lateral = clamp(state.lateral + lateralSpeed * elapsed, -CAR_ROAD_LIMIT, CAR_ROAD_LIMIT)
@@ -160,7 +159,7 @@ export function movePlayer(state: RaceState, controls: Controls, seconds: number
   }
 }
 
-//calculate new speed, lateral position and lap progress based on the current state, controls and elapsed time
+// Move the player, then check if a checkpoint or the finish line was passed.
 export function stepRace(state: RaceState, controls: Controls, seconds: number): RaceState {
   const next = movePlayer(state, controls, seconds)
   return { ...next, ...advanceLap(state, state, next) }
@@ -181,7 +180,7 @@ export function stepRaceClock(clock: RaceClock, from: RaceState, to: RaceState, 
   }
 
   const beforeLine = deltaMs * travelFraction * lineCrossingFraction(from, to)
-  // Keep the finish time at the line. An invalid lap starts a fresh attempt.
+  // Stop the time exactly at the line. An invalid lap restarts the lap clock.
   if (to.laps > from.laps) return { raceMs: clock.raceMs + beforeLine, lapMs: clock.lapMs + beforeLine }
   return { raceMs, lapMs: deltaMs - beforeLine }
 }
