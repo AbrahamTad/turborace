@@ -14,7 +14,7 @@ The audit covers WCAG 2.1 levels A and AA. It used WebAIM WAVE and axe-core in C
 
 The fixes cover keyboard operation and focus order (2.1.1, 2.4.3, 2.4.7), skipping repeated navigation (2.4.1), page titles (2.4.2), contrast and reflow (1.4.1, 1.4.10, 1.4.11), visible labels in spoken names (2.5.3), form feedback (3.3.1, 3.3.2) and status messages (4.1.3).
 
-## How to show the changes
+## Manual check
 
 1. Reload the game. Press **Tab**, then **Enter** on **Skip to main content**. Press **Tab** to reach **Start race**.
 2. Start the race with **Enter**. Use **↑** to accelerate, **←** and **→** to steer, and **↓** to brake. Press **Esc** to pause and **Enter** to resume. Complete the three checkpoints and cross the finish line. Check that focus moves to the result heading and that the winner is named near the leaderboard.
@@ -26,10 +26,9 @@ The fixes cover keyboard operation and focus order (2.1.1, 2.4.3, 2.4.7), skippi
 
 - WAVE 3.3.4 and axe-core 4.14.1 scanned ten states. These were the menu with a populated leaderboard, registration, login with an error, profile with a validation error, settings, the running HUD, pause, results with a leaderboard, the Admin Dashboard and an Admin confirmation. WAVE reported zero errors and zero contrast errors on these states. Axe reported zero WCAG 2.1 A/AA rule violations. [WAVE browser extension](https://wave.webaim.org/extension/)
 - Playwright completed a full Phaser lap with keyboard input, including a pause and resume. It checked the checkpoint text, finish focus, standings and saved result. A separate check forced save and leaderboard errors and verified the save retry and focus recovery.
-- Chromium passed browser zoom at 200% and 400% on the menu and Admin Dashboard. I also checked an emulated 2× page scale, reflow at 320, 400 and 640 CSS pixels, and the HUD in short landscape layouts. The menu and HUD accommodated increased text spacing.
-- I sampled text over the menu and results images at four widths. The lowest sampled text contrast was 4.7:1. The updated control border measured at least 4.77:1 against the sampled dark surrounding colors, above the 3:1 requirement.
-- TypeScript and the production build passed. Vite reported a bundle size warning for Phaser.
-- All 155 database test assertions passed in a separate temporary database with the project migrations. The existing database was left in place.
+- Chromium passed browser zoom at 200% and 400% on the menu and Admin Dashboard. The checks also covered an emulated 2× page scale, reflow at 320, 400 and 640 CSS pixels, and the HUD in short landscape layouts. The menu and HUD accommodated increased text spacing.
+- Text over the menu and results images was sampled at four widths. The lowest sampled text contrast was 4.7:1. The updated control border measured at least 4.77:1 against the sampled dark surrounding colors, above the 3:1 requirement.
+- All 155 database test assertions passed in a separate temporary database with the project migrations.
 - Browser tests used fictional responses for Supabase. The database tests exercised the actual SQL for saved results, account settings and Admin permissions and actions.
 - The browser also verified login error feedback, saving and clearing a profile name, saving and resetting settings, Admin search and retry, confirmation and cancellation, role changes, restriction, clearing results and deleting a fictional account.
 
@@ -40,10 +39,11 @@ The fixes cover keyboard operation and focus order (2.1.1, 2.4.3, 2.4.7), skippi
 - The Phaser track is visual. The audit checked keyboard driving and the HTML HUD around it. Driving without sight and formal flash-threshold testing of the canvas remain unverified.
 - An automated scan covers the state open at the time. This audit records the checks performed and leaves full WCAG conformance unverified.
 
-## Lighthouse and WCAG 2.2 follow-up
+## Later checks
 
-The local production homepage scored 100 for Accessibility in each of the three mobile and three desktop Lighthouse runs. The keyboard checks cover the skip link, Start race, Pause, Resume, the focused results heading and recovery from an engine download failure. During the first load, the Start race button retains focus and the live status announces progress. The race toolbar receives focus when play starts. The hero has text describing the scene, and the repeated backgrounds and driver illustrations remain decorative. [Navigation results and method](testing-performance.md#lighthouse-optimization)
+- The local homepage scored 100 for Accessibility in Lighthouse on both mobile and desktop. [Results](testing-performance.md#lighthouse)
+- Axe also checked WCAG 2.2 A and AA rules on the menu and HUD and found no violations.
+- If the game fails to load, keyboard focus moves to the **Reload game** button.
+- The touch buttons in the race are at least 48 CSS pixels tall.
 
-The existing in-race touch buttons are at least 48 CSS pixels tall by design. The browser tests check measured targets at 320 px portrait and 844 × 390 landscape, with the control in the viewport. The focus sequence, status messages, contrast samples, native sign-in dialog, standings list and labeled leaderboard table were reviewed in Chromium. The menu and HUD axe scans include WCAG 2.2 AA rules and reported zero violations. The results Snapshot scored 100 for Accessibility. The lowest sampled menu heading contrast was 7.41:1 and menu description contrast was 10.24:1 at the three checked layouts. [WCAG 2.2](https://www.w3.org/TR/2023/REC-WCAG22-20231005/)
-
-Physical-device gestures, audible screen-reader announcements, visual canvas flash thresholds and driving without sight remain open. The browser checks and Lighthouse scores cover the tested states and do not establish full WCAG 2.2 AA conformance.
+These checks do not prove full WCAG conformance.
