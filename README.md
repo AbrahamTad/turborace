@@ -7,7 +7,7 @@ TurboRace is a single-player 2.5D browser racer. Complete a lap through three ch
 - One track with keyboard, mouse and touch controls, a race HUD, pause, replay and standings.
 - Rule-based opponents that slow for bends, look for gaps to pass and brake for traffic. Contact can slow and deflect cars and triggers visual feedback.
 - Email registration and login, a public display name, saved preferences, a personal best and five recent results.
-- Public top 10 with one best time per account. Ties use save time and then result UUID. The public response exposes rank, display name and time.
+- Public top 10 with one best time per account. Only rank, display name and time are public.
 - Admin Dashboard for account moderation. Owners can also manage Admin roles and view the audit log.
 
 ## Screenshots
@@ -23,12 +23,12 @@ TurboRace is a single-player 2.5D browser racer. Complete a lap through three ch
 
 ## Technologies
 
-- **React:** reusable components for the menus, HUD, leaderboard and account pages, with semantic HTML for the surrounding interface.
-- **Phaser and HTML canvas:** the [racing scene](src/game/RacingScene.ts) renders the 2.5D track and cars, runs the game loop, and handles input and collisions separately from the React menus.
-- **Zustand:** a shared store for race state, telemetry and account preferences, so React and Phaser can coordinate without passing state through every component.
-- **TypeScript:** shared typed contracts help catch invalid state and data during development.
-- **Supabase/PostgreSQL:** authentication, persistent profiles and results, RLS and database functions support access-controlled CRUD.
-- **Vite and CSS:** development server, optimized production build and responsive styling without an additional UI framework.
+- **React:** menus, HUD, leaderboard and account pages.
+- **Phaser:** draws the [2.5D track](src/game/RacingScene.ts) and cars on a canvas and runs the race.
+- **Zustand:** shares race and account data between React and Phaser.
+- **TypeScript:** finds type errors before the code runs.
+- **Supabase (PostgreSQL):** login, profiles, settings and race results. Row Level Security controls who can read or change data.
+- **Vite and CSS:** development server, production build and responsive styling.
 
 ## Run locally
 
@@ -93,15 +93,17 @@ Enable email signup and confirmation. Set the Auth Site URL to the intended app 
 | `npm run build` then `npm run preview` | Build and preview `dist/` locally |
 | `npm run build:pages` then `npm run preview -- --base /turborace/` | Preview the GitHub Pages build and direct admin route locally |
 
-The local production build reached median Lighthouse Performance scores of 97 on mobile and 100 on desktop. Accessibility, Best Practices and SEO scored 100 on both. See the [audit results, test coverage and benchmark conditions](docs/testing-performance.md#lighthouse-optimization).
+In local Lighthouse tests, Performance was 97 on mobile and 100 on desktop. Accessibility, Best Practices and SEO were 100 on both. See [testing and performance](docs/testing-performance.md).
+
+GitHub Actions runs the same checks on every pull request. See [CI and deployment](docs/ci-deployment.md).
 
 ## Deployment and known limitations
 
-- **Deployment** is pending. The planned URL is `https://abrahamtad.github.io/turborace/`. A static host must serve the admin entry at `/admin/` and handle `/admin` with a redirect or SPA fallback. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16), [CI and deployment](https://github.com/AbrahamTad/turborace/pull/42).
-- Supabase checks the session and result format, and accepts each race UUID once. The browser simulates the race and supplies its time, so a modified client can submit a fabricated plausible time. The rankings are for casual play.
-- The sound preference is saved and controls Phaser mute. The current game has no audio assets.
-- The [WCAG audit](docs/accessibility-audit.md) records keyboard, contrast, zoom and automated checks. Screen-reader use, physical phone checks and formal canvas flash testing remain open. The track is visual.
-- Vite still warns about the 1.10 MB Phaser chunk. The browser requests it when the first race starts. Physical phone and hardware-accelerated performance remain unmeasured.
+- **The game is not published yet.** The planned address is `https://abrahamtad.github.io/turborace/`. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16)
+- The race runs in the browser, which also measures the time. A player who changes the code could send a fake time, so the leaderboard is only for fun.
+- The sound setting is saved, but the game has no sounds yet.
+- Screen readers, physical phones and flashing effects in the canvas have not been tested. See the [accessibility audit](docs/accessibility-audit.md).
+- Vite shows a size warning for Phaser (1.10 MB). It is downloaded when the first race starts.
 
 ## Betygskriterier
 
@@ -111,7 +113,7 @@ Kriterier enligt Medieinstitutets *Examensarbete – Projektbeskrivning*. Avbock
 
 **Design och planering**
 
-- [x] Målgruppsanalys, referensspel och avgränsning. [Förstudie](https://github.com/AbrahamTad/turborace/issues/1)
+- [x] Målgruppsanalys, referensspel och avgränsning. [Förstudie](docs/research-and-scope.md)
 - [x] Backlog och uppföljning i [GitHub Projects](https://github.com/users/AbrahamTad/projects/5/views/1) och [Issues](https://github.com/AbrahamTad/turborace/issues).
 - [x] Wireframes och prototyp i Figma med UX/UI-principer. [Designplan](docs/figma-design.md). Kontrollera delningsåtkomsten inför inlämningen.
 - [x] Design för minst två skärmstorlekar. [Designplan](docs/figma-design.md)
@@ -129,7 +131,7 @@ Kriterier enligt Medieinstitutets *Examensarbete – Projektbeskrivning*. Avbock
 **Dokumentation, versionshantering och leverans**
 
 - [x] README med tekniska förberedelser, installations- och körinstruktioner samt G/VG-checklista.
-- [ ] Verifierad publik länk i README och fungerande publicerad webbapp. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16), [PR #42](https://github.com/AbrahamTad/turborace/pull/42)
+- [ ] Verifierad publik länk i README och fungerande publicerad webbapp. [Issue #16](https://github.com/AbrahamTad/turborace/issues/16)
 - [x] Versionshantering med Git och GitHub.
 - [x] Rapportutkast med engelsk sammanfattning, teknikval, planering, research och arbetsprocess. [Rapport](docs/exam-report.md)
 - [ ] Slutlig rapport kontrollerad mot skolans sidkrav (2–3 sidor för G; 3–6 A4 för VG) och samtliga innehållskrav.
@@ -160,7 +162,7 @@ Alla G-krav måste också vara uppfyllda.
 - [x] README beskriver teknikvalen och hur de används i implementationen.
 - [x] Feature branches och pull requests. [PR-historik](https://github.com/AbrahamTad/turborace/pulls?q=is%3Apr)
 - [x] Tydliga och informativa commits. [Commit-historik](https://github.com/AbrahamTad/turborace/commits/main/)
-- [ ] Automatiserad kontinuerlig byggning och publicering till produktion utan manuella steg. CI är förberedd men publik deployment är inte verifierad. [PR #42](https://github.com/AbrahamTad/turborace/pull/42)
+- [ ] Automatiserad kontinuerlig byggning och publicering till produktion utan manuella steg. Workflow bygger, testar och publicerar från main, men publiceringen är inte aktiverad eller verifierad ännu. [CI och publicering](docs/ci-deployment.md)
 - [ ] Slutrapport på 3–6 A4-sidor med fördjupad analys, reflektion över arbetssteg och lärande, jämförelse av teknikval samt motivering av UX/UI och tillgänglighet. [Rapportutkast](docs/exam-report.md)
 - [ ] Professionell och optimerad helhetsupplevelse med snabb laddning, tydlig feedback och fungerande användning över olika enheter och webbläsare. Full slutverifiering återstår.
 
@@ -168,8 +170,12 @@ Kraven för native-appar är inte tillämpliga eftersom TurboRace är en webbapp
 
 ## Documentation
 
+- [Research and scope](docs/research-and-scope.md)
+- [Figma UI plan](docs/figma-design.md)
+- [Testing and performance](docs/testing-performance.md)
+- [Accessibility audit](docs/accessibility-audit.md)
+- [Admin Dashboard](docs/admin.md)
+- [CI and deployment](docs/ci-deployment.md)
 - [Project report](docs/exam-report.md)
 - [Project checklist](docs/requirements-checklist.md)
 - [Presentation and live demo](docs/exam-presentation.md)
-- [Figma UI plan](docs/figma-design.md)
-- [CI and deployment](docs/ci-deployment.md)
