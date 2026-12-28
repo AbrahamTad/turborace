@@ -91,6 +91,7 @@ Enable email signup and confirmation. Set the Auth Site URL to the intended app 
 | `npx playwright install chromium` then `npm run test:browser` | Chromium runs a production build with fictional Supabase responses |
 | `npm run test:db` | Real migrations, RLS and database functions in disposable Docker containers |
 | `npm run build` then `npm run preview` | Build and preview `dist/` locally |
+| `npm run build:pages` then `npm run preview -- --base /turborace/` | Preview the GitHub Pages build and direct admin route locally |
 
 The local production build reached median Lighthouse Performance scores of 97 on mobile and 100 on desktop. Accessibility, Best Practices and SEO scored 100 on both. See the [audit results, test coverage and benchmark conditions](docs/testing-performance.md#lighthouse-optimization).
 
@@ -171,3 +172,4 @@ Kraven för native-appar är inte tillämpliga eftersom TurboRace är en webbapp
 - [Project checklist](docs/requirements-checklist.md)
 - [Presentation and live demo](docs/exam-presentation.md)
 - [Figma UI plan](docs/figma-design.md)
+- [CI and deployment](docs/ci-deployment.md)

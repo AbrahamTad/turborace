@@ -18,7 +18,7 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
   const api = await mockSupabase(page, true)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('./')
   const canvas = page.locator('.game__mount canvas')
   await expect(startRace(page)).toBeVisible()
   await expect(canvas).toHaveCount(0)
@@ -79,7 +79,7 @@ test('complete a keyboard race, retry saving, and restart on a clean grid', asyn
 
 test('save, reload and reset profile and settings in the account UI', async ({ page }) => {
   await mockSupabase(page, true)
-  await page.goto('/')
+  await page.goto('./')
   const account = page.locator('.account-menu__trigger')
   const dialog = page.getByRole('dialog')
   const open = async (entry: string) => {
@@ -127,7 +127,7 @@ test('save, reload and reset profile and settings in the account UI', async ({ p
 
 test('mouse gas, steering and brakes work while held and release on pointer up', async ({ page }) => {
   await mockSupabase(page)
-  await page.goto('/')
+  await page.goto('./')
   await startRace(page).click()
   await gas(page).hover()
   await page.mouse.down()
@@ -156,7 +156,7 @@ test.describe('mobile Chromium', () => {
 
   test('multi-touch input, portrait and landscape reflow, and accessible menu and HUD', async ({ page }) => {
     await mockSupabase(page)
-    await page.goto('/')
+    await page.goto('./')
     await expect(startRace(page)).toBeVisible()
     await checkAccessibility(page)
     await startRace(page).tap()
@@ -204,7 +204,7 @@ test('defers race assets and keeps keyboard focus on recovery when the engine fa
     engineRequests.push(route.request().url())
     return route.abort()
   })
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.getByText('No race times have been saved yet.')).toBeVisible()
   expect(engineRequests).toEqual([])
   await startRace(page).focus()
@@ -223,7 +223,7 @@ test('defers race assets and keeps keyboard focus on recovery when the engine fa
 
 test('admin has a noindex entry and denies access after a player logs in', async ({ page }) => {
   await mockSupabase(page)
-  const response = await page.goto('/admin/')
+  const response = await page.goto('./admin/')
   expect(await response?.text()).toContain('<meta name="robots" content="noindex"')
   await expect(page.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible()
   await page.getByRole('button', { name: 'Log In' }).click()

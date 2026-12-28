@@ -8,8 +8,8 @@ import { useGameStore } from './gameStore'
 
 const AdminPage = lazy(() => import('./admin/AdminPage'))
 const base = import.meta.env.BASE_URL
-const adminPath = new URL('admin', new URL(base, window.location.origin)).pathname
-const admin = window.location.pathname.replace(/\/$/, '') === adminPath
+const adminPath = `${base}admin`
+const admin = [adminPath, `${adminPath}/`, `${adminPath}/index.html`].includes(window.location.pathname)
 
 export function App() {
   const client = useSupabaseClient()
@@ -26,7 +26,7 @@ function AppContent() {
   useLayoutEffect(() => {
     if (!admin) return
     document.title = 'Admin Dashboard | TurboRace'
-    // Also cover direct admin requests on hosts that serve the public SPA fallback.
+    // Some hosts serve the public page for /admin, so add noindex here too.
     if (!document.querySelector('meta[name="robots"]')) {
       const robots = document.createElement('meta')
       robots.name = 'robots'
