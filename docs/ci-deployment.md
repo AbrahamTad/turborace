@@ -2,12 +2,12 @@
 
 ## What GitHub checks
 
-Open the **Checks** tab on a pull request into `main`. Every new commit starts another run. Pushes to `main` run the same checks, and **Actions → TurboRace CI → Run workflow** can start a fresh run.
+Open the **Checks** tab on a pull request into `main`. Every new commit starts another run. Pushes to `main` run the same checks, and **Actions → TurboRace CI → Run workflow** can start a fresh run. The `publish_pages` input defaults to off.
 
 - **TypeScript, unit tests and build** installs the exact dependencies from the lockfile with `npm ci`, checks TypeScript, runs the Vitest suite and builds the game with Vite. The build checks use fictional values to confirm that an extra Supabase variable stays out of the bundle and that a private key in the public key field is rejected without printing its value.
 - **Chromium browser tests** opens the built game under `/turborace/`, the path GitHub Pages will use. Playwright drives a race, checks DNF and replay, saves results against a mock API, exercises the controls and account screens, and checks the Admin route and signup redirect.
 - **Supabase permission tests** starts a temporary database on the runner and applies the Supabase Auth schema and the project's migrations. The SQL tests check row-level security, account roles, moderation and leaderboard access. The temporary database has its own storage and is removed when the tests finish.
-- **Release gate** waits for those three jobs. If any check fails, GitHub skips the gate and the publishing job. If the checks pass on a pull request, the gate succeeds and publication stays off.
+- **Release gate** waits for those three jobs. A failing check skips the gate and both Pages jobs. On pull requests and pushes to `main`, the gate reports the test result and the Pages jobs are skipped. A manual run on `main` can build a Pages artifact only when `publish_pages` is selected and the repository variable `ENABLE_PAGES_DEPLOYMENT` is `true`. Only the publishing job has Pages and OIDC write permissions.
 
 Click the failed job to see which step failed. Push a fix and check the new run.
 
@@ -43,11 +43,11 @@ The local Supabase project serves development data and uses Mailpit for confirma
 
 GitHub Pages is the simplest fit for this public repository. React, Vite and Phaser produce static files in `dist/`, and GitHub can serve them without a game server. Supabase serves accounts and data separately. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-1. After PR review and approval to publish, open **Settings → Pages** and select **GitHub Actions** as the source. Restrict the `github-pages` environment to `main`.
+1. After PR review and approval to publish, open **Settings → Pages** and select **GitHub Actions** as the source. Restrict the `github-pages` environment to `main` and configure a required reviewer if a separate approval is needed for each release. [GitHub environment protection rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 2. Under **Settings → Secrets and variables → Actions → Secrets**, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the hosted project's public values. GitHub masks these inputs in its logs. Both values are visible in the published frontend.
-3. Set the repository variable `ENABLE_PAGES_DEPLOYMENT` to `true` only when ready to publish. Run **TurboRace CI** from `main`. Future pushes to `main` can publish with the same checks. Clear the variable to pause future releases.
+3. Set the repository variable `ENABLE_PAGES_DEPLOYMENT` to `true` after publication is approved. Run **TurboRace CI** from `main` with **Publish the checked main commit to GitHub Pages** selected. Repeat the manual dispatch for each approved release. Clear the variable to turn off publishing.
 4. Open the published URL from the deployment job. Start a guest race and check that the assets load. Create a test account, follow the confirmation email back to the game, sign in, finish a race and check the saved result and public leaderboard. Open the Admin URL with a regular player and check that access is denied. Verify authorized access separately with a verified Admin or Owner. [Admin guide](admin.md)
 
 ### Short explanation for my teacher
 
-> Every pull request runs checks on GitHub. They check the TypeScript, run the tests, build the game, drive it in Chromium and check who can read or change data in a temporary Supabase database. A failed check blocks publishing. After I enable publishing, only a successful run on main can publish the game. The live game uses a separate hosted Supabase project.
+> Every pull request runs checks on GitHub. They check the TypeScript, run the tests, build the game, drive it in Chromium and check who can read or change data in a temporary Supabase database. A failed check blocks publishing. Publishing requires an enabled release gate, a manual release request on main and passing checks. The live game uses a separate hosted Supabase project.
