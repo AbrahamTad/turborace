@@ -2,9 +2,37 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-postgres_image=public.ecr.aws/supabase/postgres:17.12.0.006
-auth_image=public.ecr.aws/supabase/gotrue:v2.199.0
-prove_image=public.ecr.aws/supabase/pg_prove:3.36
+# Use the same immutable Supabase image across registries. Try GHCR first
+# on cold runners because public ECR can rate-limit shared runner IPs.
+select_image() {
+  local name=$1 digest=$2 registry image
+  local registries=(ghcr.io public.ecr.aws docker.io)
+
+  for registry in "${registries[@]}"; do
+    image="$registry/supabase/$name@$digest"
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      printf '%s\n' "$image"
+      return
+    fi
+  done
+
+  for registry in "${registries[@]}"; do
+    image="$registry/supabase/$name@$digest"
+    if docker pull "$image" >&2; then
+      printf '%s\n' "$image"
+      return
+    fi
+  done
+
+  printf 'Could not pull the pinned Supabase %s image from any configured registry.\n' "$name" >&2
+  return 1
+}
+
+# postgres:17.12.0.006, gotrue:v2.199.0 and pg_prove:3.36
+postgres_image=$(select_image postgres sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7)
+auth_image=$(select_image gotrue sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f)
+prove_image=$(select_image pg_prove sha256:eda7c5e68719e9c8287e78c017118407b48df904a51c935f5ab6098b8c0bc6bc)
+
 fixture_password=turborace-sql-test-fixture
 # The container has its own temporary data directory and no published ports.
 database=$(docker run --rm -d --network none --tmpfs /var/lib/postgresql/data \
