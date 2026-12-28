@@ -465,8 +465,7 @@ img.race-screen__car {
   visibility: hidden;
 }
 
-.game__host,
-.game__status {
+.game__host {
   position: absolute;
   inset: 0;
 }
@@ -478,15 +477,6 @@ img.race-screen__car {
 
 .game__mount canvas {
   display: block;
-}
-
-.game__status {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 1rem;
-  background: #0f172b;
-  text-align: center;
 }
 
 .game-controls {

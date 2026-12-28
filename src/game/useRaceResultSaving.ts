@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../auth/supabase'
+import { useSupabase } from '../auth/supabase'
 import { useGameStore } from '../gameStore'
 import { clearPendingRaceResult, pendingRaceResults } from './raceResultQueue'
 
 type SaveStatus = 'saving' | 'saved' | 'failed'
 
 export function useRaceResultSaving() {
+  const supabase = useSupabase()
   const race = useGameStore(state => state.completedRace)
   const userId = useGameStore(state => state.session?.user.id)
   const [attempt, setAttempt] = useState(0)
@@ -35,7 +36,7 @@ export function useRaceResultSaving() {
     })
 
     return () => { current = false }
-  }, [attempt, race, userId])
+  }, [supabase, attempt, race, userId])
 
   const status = save && save.userId === userId && save.raceId === race?.id
     ? save.status

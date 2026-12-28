@@ -4,10 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b1020" />
-    <title>TurboRace</title>
+    <title>TurboRace | Arcade Racing Game</title>
+    <meta name="description" content="Race a mountain pass against three rivals in TurboRace. Play in your browser with keyboard, mouse or touch, and sign in to save your best lap." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TurboRace" />
+    <meta property="og:title" content="TurboRace | Arcade Racing Game" />
+    <meta property="og:description" content="Race a mountain pass against three rivals and see how your best lap ranks on the leaderboard." />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="32x32" />
+    <!-- Match the responsive menu image so the browser requests only one variant. -->
+    <link rel="preload" as="image" fetchpriority="high"
+      imagesrcset="%BASE_URL%assets/race-menu-480.webp 480w, %BASE_URL%assets/race-menu-768.webp 768w, %BASE_URL%assets/race-menu-864.webp 864w, %BASE_URL%assets/race-menu-1152.webp 1152w, %BASE_URL%assets/race-menu-1536.webp 1536w"
+      imagesizes="(max-width: 700px) and (orientation: portrait) calc(119vw - 28px), (max-width: 512px) calc(119vw - 28px), (max-width: 1120px) 94vw, 1056px" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="page">
+        <header class="site-header site-header--initial">
+          <h1 class="game-brand">TurboRace</h1>
+        </header>
+        <noscript><p>Enable JavaScript to play TurboRace.</p></noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

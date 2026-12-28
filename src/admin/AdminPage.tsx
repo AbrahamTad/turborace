@@ -1,13 +1,14 @@
 import type { useAccount } from '../auth/useAccount'
 import { roleLabels } from '../auth/useAccount'
-import { supabase } from '../auth/supabase'
+import { useSupabase } from '../auth/supabase'
 import { PlayerManagement } from './PlayerManagement'
 import './admin.css'
 
-export function AdminPage({ account, onLogin }: {
+export default function AdminPage({ account, onLogin }: {
   account: ReturnType<typeof useAccount>
   onLogin: (opener: HTMLButtonElement) => void
 }) {
+  const supabase = useSupabase()
   const { session, role, accessError, refreshAccess } = account
 
   return (
@@ -18,7 +19,7 @@ export function AdminPage({ account, onLogin }: {
           <span className={`admin__role admin__role--${role}`}>{roleLabels[role]}</span>
         )}
       </div>
-      {!supabase ? <p>Accounts are unavailable.</p> : session === undefined ? (
+      {supabase === null ? <p>Accounts are unavailable.</p> : !supabase || session === undefined ? (
         <p role="status">Checking login…</p>
       ) : !session ? (
         <div className="admin__panel">
