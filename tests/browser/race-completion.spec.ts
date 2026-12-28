@@ -89,6 +89,11 @@ test('a late fourth-place finish saves the valid time and keeps a faster histori
   await expect(rows(page).last()).toContainText('Fixture driver (you)')
   await expect(rows(page).last().getByText('Finished', { exact: true })).toBeVisible()
   await expect(page.getByText('Race results saved.', { exact: true })).toBeVisible()
+  for (const index of [0, 1, 2, 3]) {
+    const car = rows(page).nth(index).locator('img')
+    await car.scrollIntoViewIfNeeded()
+    await expect.poll(() => car.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  }
   await expect(page.locator('.leaderboard__best')).toHaveText('00:15.000')
   await expect(page.getByRole('table', { name: 'Top drivers by personal best' })).toContainText('00:15.000')
   const personal = page.locator('.leaderboard__panel').filter({ has: page.getByRole('heading', { name: 'Recent results' }) })
