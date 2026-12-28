@@ -46,7 +46,7 @@ WAVE och axe rapporterade inga fel inom de dokumenterade automatiska kontrollern
 
 ## Tester och prestanda
 
-TypeScript och produktionsbygget går igenom. Vitest kör 28 enhetstester, Playwright kör 11 tester i Chromium och databasen testas med 155 kontroller i en tillfällig PostgreSQL-miljö. Databastesterna kör de riktiga migreringarna och kontrollerar bland annat privata rader, moderering och resultatsparning. Webbläsartesterna använder fiktiva Supabase-svar och kontrollerar bland annat ett helt lopp, DNF, ny sparning efter ett fel, mus, emulerad touch, inloggning och tillgänglighetsregler. [Testkommandon och resultat](testing-performance.md), [webbläsartester](../tests/browser), [SQL-tester](../supabase/tests)
+TypeScript och produktionsbygget går igenom. Vitest kör 30 enhetstester, Playwright kör 12 tester i Chromium och databasen testas med 155 kontroller i en tillfällig PostgreSQL-miljö. Databastesterna kör de riktiga migreringarna och kontrollerar bland annat privata rader, moderering och resultatsparning. Webbläsartesterna använder fiktiva Supabase-svar och kontrollerar bland annat ett helt lopp, DNF, ny sparning efter ett fel, mus, emulerad touch, inloggning och tillgänglighetsregler. [Testkommandon och resultat](testing-performance.md), [webbläsartester](../tests/browser), [SQL-tester](../supabase/tests)
 
 Hela kontoflödet testades också mot en separat lokal Supabase-miljö. Ett fiktivt konto registrerades, bekräftades via e-post och loggade in. Visningsnamn och styrval fanns kvar efter omladdning, och ett fullföljt lopp visades i topplistan. En Player nekades åtkomst till Admin Dashboard.
 

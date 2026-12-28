@@ -15,6 +15,8 @@ afterEach(() => useGameStore.setState(useGameStore.getInitialState(), true))
 
 test.each([
   { order: [0, 3, 2, 1], finishTimeMs: 16_000, title: 'Victory!', winner: 'Test driver' },
+  { order: [3, 0, 2, 1], finishTimeMs: 22_000, title: 'Race Complete', winner: 'Teal' },
+  { order: [2, 3, 0, 1], finishTimeMs: 25_000, title: 'Race Complete', winner: 'Silver' },
   { order: [3, 2, 1, 0], finishTimeMs: 40_000, title: 'Race Complete', winner: 'Teal' },
   { order: [2, 3, 1, 0], finishTimeMs: null, title: 'Did Not Finish (DNF)', winner: 'Silver' },
 ])('shows $title and names $winner as the winner', ({ order, finishTimeMs, title, winner }) => {

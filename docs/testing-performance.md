@@ -19,8 +19,8 @@ The browser tests use a fictional account and fake Supabase responses. The datab
 | Check | Result |
 | --- | --- |
 | TypeScript and production build | Passed |
-| Unit tests | 28 passed |
-| Chromium tests | 11 passed |
+| Unit tests | 30 passed |
+| Chromium tests | 12 passed |
 | Database checks | 155 passed |
 
 The build shows a size warning for Phaser. See [known limitations](#known-limitations).

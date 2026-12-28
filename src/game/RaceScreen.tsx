@@ -1,4 +1,4 @@
-import { useRef, type Ref } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import { useGameStore, type RacePhase } from '../gameStore'
 import { OPPONENTS, PLAYER_CAR_FILE } from './race'
 import { assets } from './raceAssets'
@@ -27,6 +27,21 @@ const saveMessages = {
   saving: 'Saving race results…',
   saved: 'Race results saved.',
   failed: 'Some race results could not be saved.',
+}
+
+interface ResultCarProps {
+  file: string
+  width: number
+  height: number
+}
+
+function ResultCar({ file, width, height }: ResultCarProps) {
+  const [unavailable, setUnavailable] = useState(false)
+
+  return unavailable
+    ? <span className="race-screen__car race-screen__car--unavailable" aria-hidden="true">Car image unavailable</span>
+    : <img className="race-screen__car" src={assets + file} alt="" loading="lazy"
+        width={width} height={height} onError={() => setUnavailable(true)} />
 }
 
 export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus, onRetry, onStart, starting, bootFailed }: RaceScreenProps) {
@@ -75,7 +90,7 @@ export function RaceScreen({ phase, actionRef, resultRef, playerName, saveStatus
               return (
                 <li key={racer} className={racer === 0 ? 'race-screen__player' : undefined}>
                   <span className="race-screen__place">{crossedLine ? PLACES[index] : '—'}</span>
-                  <img src={assets + (opponent?.image ?? PLAYER_CAR_FILE)} alt="" loading="lazy"
+                  <ResultCar file={opponent?.image ?? PLAYER_CAR_FILE}
                     width={opponent ? 384 : 288} height={opponent?.imageHeight ?? 216} />
                   <span className="race-screen__driver">{opponent?.name ?? driver}
                     {racer === 0 && <small> (you)</small>}

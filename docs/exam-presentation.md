@@ -9,7 +9,7 @@ Planera **2 minuter presentation och 5 minuter demo**. Ha [rapporten](exam-repor
 | 0:00–0:25 | Startmenyn | TurboRace kombinerar ett snabbt webbläsarspel med ett kontosystem. Man kan spela som gäst direkt. Ett konto gör att man kan spara sina tider. |
 | 0:25–1:00 | [Spelvyn](../src/game/GameCanvas.tsx) och [Zustand-lagret](../src/gameStore.ts) | React visar menyer och HUD. Phaser ritar banan och driver loppet. TypeScript beskriver datan, och Zustand delar tillstånd mellan spel och gränssnitt. Supabase hanterar inloggningen och sparar uppgifter i PostgreSQL. |
 | 1:00–1:30 | Resultat- och behörighetsflödet | AI-bilarna försöker köra om och bromsar för trafik. Ett giltigt varv kräver tre kontrollpunkter. Databasen begränsar åtkomsten till privata uppgifter och kontrollerar Admin- och Owner-anrop. |
-| 1:30–2:00 | [Tester och prestanda](exam-report.md#tester-och-prestanda) | 28 enhetstester, 11 Chromium-tester och 155 databaskontroller går igenom. Lighthouse Performance gick från 42 till 97 på mobil. Publicering och tester med fysisk mobil och skärmläsare återstår. |
+| 1:30–2:00 | [Tester och prestanda](exam-report.md#tester-och-prestanda) | 30 enhetstester, 12 Chromium-tester och 155 databaskontroller går igenom. Lighthouse Performance gick från 42 till 97 på mobil. Publicering och tester med fysisk mobil och skärmläsare återstår. |
 
 ## Förbered lokalt
 

@@ -135,7 +135,7 @@ Kriterier enligt Medieinstitutets *Examensarbete – Projektbeskrivning*. Avbock
 - [x] Versionshantering med Git och GitHub.
 - [x] Rapportutkast med engelsk sammanfattning, teknikval, planering, research och arbetsprocess. [Rapport](docs/exam-report.md)
 - [ ] Slutlig rapport kontrollerad mot skolans sidkrav (2–3 sidor för G; 3–6 A4 för VG) och samtliga innehållskrav.
-- [ ] Helhetskontroll utan brutna länkar, krascher eller störande navigeringsfel på slutversionen. [Öppet resultatbildfel #44](https://github.com/AbrahamTad/turborace/issues/44)
+- [ ] Helhetskontroll utan brutna länkar, krascher eller störande navigeringsfel på slutversionen.
 
 ### VG – Väl godkänt
 
