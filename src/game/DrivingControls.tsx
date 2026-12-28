@@ -25,7 +25,7 @@ export function DrivingControls({ held }: { held: Set<DrivingAction> }) {
       return
     }
 
-    // Each finger or key owns its press, even when two hold the same button.
+    // Track each finger or key separately, since two can hold the same button.
     held.clear()
     for (const pressed of presses.current.values()) held.add(pressed)
     setActive(new Set(held))

@@ -9,7 +9,6 @@ import { RaceHud } from './RaceHud'
 import { RaceScreen } from './RaceScreen'
 import { useRaceResultSaving } from './useRaceResultSaving'
 
-// React shows the loading message and gives Phaser a place to put its canvas.
 export function GameCanvas({ playerName, accountOpen }: { playerName?: string | null; accountOpen: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
@@ -34,11 +33,11 @@ export function GameCanvas({ playerName, accountOpen }: { playerName?: string | 
   useEffect(() => {
     const host = hostRef.current
     if (!shouldMountGame || !host) return
-    // Each run gets its own mount so a new canvas can start cleanly.
+    // Use a new element each time so an old canvas is never reused.
     const mount = document.createElement('div')
     mount.className = 'game__mount'
     host.append(mount)
-    // Fetch the track images while the engine module downloads.
+    // Load the track images while Phaser downloads.
     const preloads = preloadTrack()
 
     let active = true
@@ -54,7 +53,7 @@ export function GameCanvas({ playerName, accountOpen }: { playerName?: string | 
       window.clearTimeout(bootTimeout)
       resize.disconnect()
       preloads.forEach(link => link.remove())
-      // Remove the old mount now because Phaser finishes cleanup on a later frame.
+      // Phaser cleans up on a later frame, so remove its element now.
       mount.remove()
       game?.destroy(true)
       game = undefined
@@ -72,10 +71,9 @@ export function GameCanvas({ playerName, accountOpen }: { playerName?: string | 
       try {
         bootTimeout = window.setTimeout(fail, 20_000)
         const { createGame } = await import('./createGame')
-        // React may have removed the component while Phaser was loading.
+        // The component may have been removed while Phaser was loading.
         if (!active) return
 
-        // The scene calls this function to tell React to hide the loading message.
         game = createGame(mount, heldControls, () => {
           if (!active) return
 
@@ -90,7 +88,6 @@ export function GameCanvas({ playerName, accountOpen }: { playerName?: string | 
     }
 
     void start()
-    // React runs this cleanup when GameCanvas is removed.
     return stop
   }, [heldControls, shouldMountGame])
 
@@ -113,7 +110,7 @@ export function GameCanvas({ playerName, accountOpen }: { playerName?: string | 
     const changed = previousPhase.current !== phase
     previousPhase.current = phase
     if (status !== 'ready' || !changed || document.activeElement?.closest('.account')) return
-    // Let players read the outcome before moving on to the replay button.
+    // After a race, focus the result heading before the buttons.
     const target = phase === 'finished' ? resultRef.current : actionRef.current
     target?.focus()
   }, [status, phase])
